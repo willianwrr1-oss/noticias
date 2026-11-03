@@ -1,0 +1,52 @@
+package br.com.noticiastech.data
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
+enum class OpenMode { IN_APP, EXTERNAL }
+
+class SettingsStore(private val ctx: Context) {
+
+    private object Keys {
+        val theme = stringPreferencesKey("theme")
+        val openMode = stringPreferencesKey("open_mode")
+        val browser = stringPreferencesKey("browser")
+        val hours = intPreferencesKey("refresh_hours")
+        val seeded = booleanPreferencesKey("seeded")
+    }
+
+    val theme: Flow<ThemeMode> = ctx.dataStore.data.map { prefs ->
+        runCatching { ThemeMode.valueOf(prefs[Keys.theme] ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM)
+    }
+
+    val openMode: Flow<OpenMode> = ctx.dataStore.data.map { prefs ->
+        runCatching { OpenMode.valueOf(prefs[Keys.openMode] ?: "IN_APP") }.getOrDefault(OpenMode.IN_APP)
+    }
+
+    /** Nome do pacote do navegador escolhido; vazio = navegador padrão do sistema. */
+    val browser: Flow<String> = ctx.dataStore.data.map { it[Keys.browser] ?: "" }
+
+    /** Intervalo da atualização automática em horas; 0 = somente manual. */
+    val refreshHours: Flow<Int> = ctx.dataStore.data.map { it[Keys.hours] ?: 3 }
+
+    suspend fun setTheme(v: ThemeMode) = ctx.dataStore.edit { it[Keys.theme] = v.name }
+    suspend fun setOpenMode(v: OpenMode) = ctx.dataStore.edit { it[Keys.openMode] = v.name }
+    suspend fun setBrowser(pkg: String) = ctx.dataStore.edit { it[Keys.browser] = pkg }
+    suspend fun setRefreshHours(h: Int) = ctx.dataStore.edit { it[Keys.hours] = h }
+
+    suspend fun isSeeded(): Boolean = ctx.dataStore.data.first()[Keys.seeded] ?: false
+    suspend fun setSeeded() = ctx.dataStore.edit { it[Keys.seeded] = true }
+}

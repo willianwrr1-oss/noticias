@@ -1,0 +1,51 @@
+# W Notícias
+
+Aplicativo Android (13 ou superior) que reúne as notícias de vários sites de tecnologia e regionais em uma lista só.
+
+## O que faz
+
+- Fontes já cadastradas: TecMundo, Olhar Digital, Tecnoblog, Canaltech, Terra do Mandu e Tribuna das Águas.
+- Cadastro de novas fontes: basta digitar o endereço do site (o app procura o feed RSS sozinho) ou colar o endereço do feed. Cada fonte pode ser editada (nome e endereço), desligada ou excluída.
+- Organização por data (Hoje, Ontem...), por fonte, por não lidas e favoritas, com busca por palavra.
+- Notícias ficam salvas no celular por 30 dias (favoritas não são apagadas) e a lista funciona offline.
+- Atualização ao abrir, puxando a lista para baixo e automática em segundo plano (1, 3, 6, 12 horas ou só manual).
+- Abre a matéria dentro do app ou no navegador, com escolha de qual navegador usar.
+- Tema claro, noturno ou seguindo o sistema.
+- Toque longo numa notícia marca como lida/não lida.
+
+## Como instalar pelo GitHub (sem Android Studio)
+
+1. Crie um repositório novo no GitHub (pode ser privado) e envie todo o conteúdo desta pasta, incluindo a pasta oculta `.github`.
+   Pelo terminal:
+   ```
+   git init
+   git add .
+   git commit -m "W Notícias"
+   git branch -M main
+   git remote add origin https://github.com/SEU_USUARIO/SEU_REPO.git
+   git push -u origin main
+   ```
+2. Abra a aba **Actions** do repositório. O workflow **Gerar APK** roda sozinho a cada envio (leva uns 5 a 8 minutos na primeira vez). Também dá para rodar à mão em *Run workflow*.
+3. Quando terminar, abra a aba **Releases** no celular e baixe `W-Noticias.apk`. (O mesmo arquivo também fica em *Actions > execução > Artifacts*.)
+4. Instale o APK. O Android vai pedir para permitir a instalação de apps do navegador/gerenciador de arquivos usado.
+
+Como todos os APKs usam a mesma chave de assinatura (`app/debug.keystore`), uma versão nova instala por cima da anterior sem perder as notícias nem as configurações.
+
+> A chave incluída é a "debug key" padrão do Android, sem segredo. Serve para uso pessoal. Para publicar na Play Store, gere sua própria chave.
+
+## Compilar localmente
+
+Android Studio (Koala ou mais novo) abre a pasta direto. Ou, com JDK 17 e Android SDK 34: `gradle assembleRelease`.
+
+## Observações sobre os feeds
+
+- O app mostra título, resumo, imagem e link; a leitura completa acontece no site de origem.
+- Se um site não oferecer RSS, o app tenta caminhos comuns (`/feed`, `/rss`...) e, por último, o Google Notícias restrito ao site. Em Fontes dá para ver o status e o erro de cada uma.
+- O TecMundo passou para dentro do Estadão em 2026; se o feed antigo não responder, a busca automática cobre.
+
+## Estrutura
+
+- `data/`: banco Room, leitor de RSS/Atom, repositório e configurações
+- `ui/`: telas em Jetpack Compose (lista, fontes, configurações, leitor)
+- `work/`: atualização em segundo plano (WorkManager)
+- `.github/workflows/build-apk.yml`: gera o APK e publica em Releases
