@@ -14,6 +14,7 @@ private const val HOME = "home"
 private const val SOURCES = "sources"
 private const val SETTINGS = "settings"
 private const val READER = "reader"
+private const val ARTICLE = "article"
 
 @Composable
 fun AppRoot(vm: MainViewModel, dark: Boolean) {
@@ -21,6 +22,7 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     val openMode by vm.openMode.collectAsStateWithLifecycle()
     val browser by vm.browser.collectAsStateWithLifecycle()
     val blockPopups by vm.blockPopups.collectAsStateWithLifecycle()
+    val readerMode by vm.readerMode.collectAsStateWithLifecycle()
 
     var screen by rememberSaveable { mutableStateOf(HOME) }
     var readerUrl by rememberSaveable { mutableStateOf("") }
@@ -31,7 +33,7 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
         if (openMode == OpenMode.IN_APP) {
             readerUrl = a.url
             readerTitle = a.title
-            screen = READER
+            screen = if (readerMode) ARTICLE else READER
         } else {
             openExternal(context, a.url, browser)
         }
@@ -40,12 +42,21 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     when (screen) {
         SOURCES -> SourcesScreen(vm = vm, onBack = { screen = HOME })
         SETTINGS -> SettingsScreen(vm = vm, onBack = { screen = HOME })
+        ARTICLE -> ArticleReaderScreen(
+            url = readerUrl,
+            title = readerTitle,
+            onClose = { screen = HOME },
+            onOriginalPage = { screen = READER },
+            onOpenExternal = { openExternal(context, readerUrl, browser) },
+            onShare = { shareLink(context, readerTitle, readerUrl) }
+        )
         READER -> ReaderScreen(
             url = readerUrl,
             title = readerTitle,
             dark = dark,
             blockPopups = blockPopups,
             onClose = { screen = HOME },
+            onReaderMode = { screen = ARTICLE },
             onOpenExternal = { openExternal(context, readerUrl, browser) },
             onShare = { shareLink(context, readerTitle, readerUrl) }
         )

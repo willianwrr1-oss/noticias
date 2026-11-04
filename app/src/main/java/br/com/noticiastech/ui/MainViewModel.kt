@@ -69,6 +69,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.settings.browser.stateIn(viewModelScope, SharingStarted.Eagerly, "")
     val layout: StateFlow<LayoutStyle> =
         repo.settings.layout.stateIn(viewModelScope, SharingStarted.Eagerly, LayoutStyle.CARDS)
+    val readerMode: StateFlow<Boolean> =
+        repo.settings.readerMode.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val blockPopups: StateFlow<Boolean> =
         repo.settings.blockPopups.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val refreshHours: StateFlow<Int> =
@@ -171,6 +173,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLayout(style: LayoutStyle) {
         viewModelScope.launch { repo.settings.setLayout(style) }
+    }
+
+    fun setReaderMode(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setReaderMode(enabled) }
     }
 
     fun setBlockPopups(enabled: Boolean) {

@@ -11,6 +11,8 @@ Aplicativo Android (13 ou superior) que reúne as notícias de vários sites de 
 - Notícias ficam salvas no celular por 30 dias (favoritas não são apagadas) e a lista funciona offline.
 - Atualização ao abrir, puxando a lista para baixo e automática em segundo plano (1, 3, 6, 12 horas ou só manual).
 - Abre a matéria dentro do app ou no navegador, com escolha de qual navegador usar.
+- Modo leitura: abre a matéria só com título, texto e imagens, sem anúncios nem pop-ups (se a extração falhar, abre a página normal). O botão "Ver página original" volta ao site.
+- Lista de domínios de anúncio (Peter Lowe) baixada automaticamente a cada build do GitHub Actions.
 - Leitor do app com bloqueio de pop-ups, redirecionamentos automáticos e anúncios conhecidos (liga/desliga em Configurações).
 - Tema claro, noturno ou seguindo o sistema.
 - Toque longo numa notícia marca como lida/não lida.

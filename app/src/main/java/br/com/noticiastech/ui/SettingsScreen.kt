@@ -49,6 +49,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val hours by vm.refreshHours.collectAsStateWithLifecycle()
     val blockPopups by vm.blockPopups.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
+    val readerMode by vm.readerMode.collectAsStateWithLifecycle()
     val browsers = remember { installedBrowsers(context) }
 
     Scaffold(
@@ -103,7 +104,24 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Bloquear pop-ups e anúncios", style = MaterialTheme.typography.bodyLarge)
+                    Text("Modo leitura (sem anúncios)", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Mostra só o texto e as imagens da matéria. Se não for possível, abre a página normal",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Switch(checked = readerMode, onCheckedChange = { vm.setReaderMode(it) })
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Bloquear pop-ups e anúncios na página normal", style = MaterialTheme.typography.bodyLarge)
                     Text(
                         "Impede janelas abertas sozinhas, redirecionamentos e anúncios conhecidos",
                         style = MaterialTheme.typography.bodySmall,

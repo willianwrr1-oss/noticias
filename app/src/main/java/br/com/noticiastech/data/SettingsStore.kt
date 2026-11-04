@@ -31,7 +31,13 @@ class SettingsStore(private val ctx: Context) {
         val seeded = booleanPreferencesKey("seeded")
         val blockPopups = booleanPreferencesKey("block_popups")
         val layout = stringPreferencesKey("layout")
+        val readerMode = booleanPreferencesKey("reader_mode")
     }
+
+    /** Abrir as matérias no modo leitura (só texto e imagens, sem anúncios). Ligado por padrão. */
+    val readerMode: Flow<Boolean> = ctx.dataStore.data.map { it[Keys.readerMode] ?: true }
+
+    suspend fun setReaderMode(v: Boolean) = ctx.dataStore.edit { it[Keys.readerMode] = v }
 
     val layout: Flow<LayoutStyle> = ctx.dataStore.data.map { prefs ->
         runCatching { LayoutStyle.valueOf(prefs[Keys.layout] ?: "CARDS") }.getOrDefault(LayoutStyle.CARDS)

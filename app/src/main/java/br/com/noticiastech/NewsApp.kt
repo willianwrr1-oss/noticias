@@ -1,6 +1,7 @@
 package br.com.noticiastech
 
 import android.app.Application
+import br.com.noticiastech.data.AdBlocker
 import br.com.noticiastech.data.Repository
 import br.com.noticiastech.work.RefreshWorker
 import kotlinx.coroutines.CoroutineScope
@@ -17,6 +18,7 @@ class NewsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         repo = Repository(this)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { AdBlocker.load(this@NewsApp) }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             RefreshWorker.schedule(this@NewsApp, repo.settings.refreshHours.first())
         }

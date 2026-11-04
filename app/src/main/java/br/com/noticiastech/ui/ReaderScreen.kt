@@ -40,23 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.viewinterop.AndroidView
+import br.com.noticiastech.data.AdBlocker
 import java.io.ByteArrayInputStream
-
-/** Domínios de anúncios e redes de pop-up mais comuns (lista básica). */
-private val AD_DOMAINS = listOf(
-    "doubleclick.net", "googlesyndication.com", "googleadservices.com", "adservice.google.com",
-    "adsystem.com", "adnxs.com", "adsrvr.org", "criteo.com", "criteo.net", "taboola.com",
-    "outbrain.com", "popads.net", "popcash.net", "propellerads.com", "propellerclick.com",
-    "exoclick.com", "exosrv.com", "adsterra.com", "juicyads.com", "trafficjunky.net",
-    "clickadu.com", "hilltopads.net", "adcash.com", "revcontent.com", "mgid.com",
-    "zedo.com", "pubmatic.com", "rubiconproject.com", "openx.net", "smartadserver.com",
-    "moatads.com", "amazon-adsystem.com", "onesignal.com"
-)
-
-private fun isAdHost(host: String?): Boolean {
-    if (host == null) return false
-    return AD_DOMAINS.any { host == it || host.endsWith(".$it") }
-}
 
 private fun baseDomain(host: String): String {
     val parts = host.lowercase().split(".")
@@ -82,6 +67,7 @@ fun ReaderScreen(
     dark: Boolean,
     blockPopups: Boolean,
     onClose: () -> Unit,
+    onReaderMode: () -> Unit,
     onOpenExternal: () -> Unit,
     onShare: () -> Unit
 ) {
@@ -113,6 +99,10 @@ fun ReaderScreen(
                         Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Modo leitura (sem anúncios)") },
+                            onClick = { menuOpen = false; onReaderMode() }
+                        )
                         DropdownMenuItem(
                             text = { Text("Abrir no navegador") },
                             onClick = { menuOpen = false; onOpenExternal() }
@@ -176,7 +166,7 @@ fun ReaderScreen(
                                 view: WebView,
                                 request: WebResourceRequest
                             ): WebResourceResponse? {
-                                if (blocking && isAdHost(request.url.host)) {
+                                if (blocking && AdBlocker.isBlocked(request.url.host)) {
                                     return WebResourceResponse(
                                         "text/plain", "utf-8", ByteArrayInputStream(ByteArray(0))
                                     )
