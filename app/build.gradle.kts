@@ -14,11 +14,11 @@ val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 // Data/hora da compilação (horário de Brasília): vira a "última revisão" mostrada no app.
 val buildDate: String = ZonedDateTime
     .now(ZoneId.of("America/Sao_Paulo"))
-    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm"))
+    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))
 
 // Dados exibidos em Configurações > Sobre. Edite aqui se precisar mudar.
-val ownerName = "Willian"
-val ownerContact = "github.com/willianwrr1-oss"
+val ownerName = "Willian R Rocha"
+val ownerContact = "willian.wrr1@gmail.com"
 
 android {
     namespace = "br.com.noticiastech"

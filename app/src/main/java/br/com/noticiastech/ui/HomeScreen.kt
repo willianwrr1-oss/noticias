@@ -1,6 +1,20 @@
 package br.com.noticiastech.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.Tab
+import br.com.noticiastech.data.Category
+import br.com.noticiastech.data.Source
+import br.com.noticiastech.data.VisualStyle
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -103,6 +117,7 @@ fun HomeScreen(
     val layout by vm.layout.collectAsStateWithLifecycle()
     val categories by vm.categories.collectAsStateWithLifecycle()
     val categoryId by vm.categoryId.collectAsStateWithLifecycle()
+    val headerStyle by vm.headerStyle.collectAsStateWithLifecycle()
 
     val refreshTick by vm.refreshTick.collectAsStateWithLifecycle()
 
@@ -125,10 +140,59 @@ fun HomeScreen(
         vm.messages.collect { snackbar.showSnackbar(it) }
     }
 
+    val headerActions: @Composable RowScope.() -> Unit = {
+            IconButton(onClick = {
+                if (searching) vm.setQuery("")
+                searching = !searching
+            }) {
+                Icon(
+                    if (searching) Icons.Default.Close else Icons.Default.Search,
+                    contentDescription = if (searching) "Fechar busca" else "Buscar"
+                )
+            }
+            IconButton(onClick = { vm.refresh() }) {
+                Icon(Icons.Default.Refresh, contentDescription = "Atualizar")
+            }
+            IconButton(onClick = { menuOpen = true }) {
+                Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text("Marcar tudo como lido") },
+                    onClick = { menuOpen = false; vm.markAllRead() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Fontes") },
+                    onClick = { menuOpen = false; onSources() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Configurações") },
+                    onClick = { menuOpen = false; onSettings() }
+                )
+            }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
+            if (headerStyle == VisualStyle.NEW) {
+                MagazineHeader(
+                    unread = unread,
+                    searching = searching,
+                    query = query,
+                    onQuery = vm::setQuery,
+                    actions = headerActions,
+                    filter = filter,
+                    onFilter = vm::setFilter,
+                    categories = categories,
+                    categoryId = categoryId,
+                    hasUncategorized = sources.any { it.enabled && it.categoryId == null },
+                    onCategory = vm::setCategoryFilter,
+                    sources = sources,
+                    sourceId = sourceId,
+                    onSource = vm::setSource
+                )
+            } else TopAppBar(
                 title = {
                     if (searching) {
                         TextField(
@@ -156,41 +220,12 @@ fun HomeScreen(
                         }
                     }
                 },
-                actions = {
-                    IconButton(onClick = {
-                        if (searching) vm.setQuery("")
-                        searching = !searching
-                    }) {
-                        Icon(
-                            if (searching) Icons.Default.Close else Icons.Default.Search,
-                            contentDescription = if (searching) "Fechar busca" else "Buscar"
-                        )
-                    }
-                    IconButton(onClick = { vm.refresh() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Atualizar")
-                    }
-                    IconButton(onClick = { menuOpen = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Marcar tudo como lido") },
-                            onClick = { menuOpen = false; vm.markAllRead() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Fontes") },
-                            onClick = { menuOpen = false; onSources() }
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Configurações") },
-                            onClick = { menuOpen = false; onSettings() }
-                        )
-                    }
-                }
+                actions = headerActions
             )
         }
     ) { padding ->
         Column(Modifier.padding(padding)) {
+            if (headerStyle == VisualStyle.CLASSIC) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -261,6 +296,8 @@ fun HomeScreen(
                         label = { Text(s.name) }
                     )
                 }
+            }
+
             }
 
             val groups = remember(articles) { articles.groupBy { dayOf(it.article.publishedAt) } }
@@ -522,4 +559,171 @@ private fun ArticleRow(
         }
     }
     HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), thickness = 0.5.dp)
+}
+
+
+private fun initials(name: String): String {
+    val parts = name.split(" ").filter { it.isNotBlank() }
+    return when {
+        parts.isEmpty() -> "?"
+        parts.size == 1 -> parts[0].take(2).replaceFirstChar { it.uppercase() }
+        else -> (parts[0].take(1) + parts[1].take(1)).uppercase()
+    }
+}
+
+/** Cabeçalho "revista": data, título com contador, fontes em bolinhas e categorias em abas. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun MagazineHeader(
+    unread: Int,
+    searching: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    filter: Filter,
+    onFilter: (Filter) -> Unit,
+    categories: List<Category>,
+    categoryId: Long,
+    hasUncategorized: Boolean,
+    onCategory: (Long) -> Unit,
+    sources: List<Source>,
+    sourceId: Long,
+    onSource: (Long) -> Unit
+) {
+    val dateText = remember {
+        LocalDate.now()
+            .format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", Locale("pt", "BR")))
+            .replaceFirstChar { it.uppercase() }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars)
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (searching) {
+                    TextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        placeholder = { Text("Buscar nas notícias") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
+                    )
+                } else {
+                    Text(
+                        dateText,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("W Notícias", style = MaterialTheme.typography.headlineSmall)
+                        if (unread > 0) {
+                            Spacer(Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.primaryContainer
+                            ) {
+                                Text(
+                                    "$unread",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            actions()
+        }
+
+        val visibleSources = sources.filter {
+            it.enabled && (categoryId == 0L ||
+                (categoryId == -1L && it.categoryId == null) ||
+                it.categoryId == categoryId)
+        }
+        LazyRow(
+            modifier = Modifier.padding(top = 8.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            item(key = "src-all") {
+                SourceBubble(label = "Todas", text = "W", color = MaterialTheme.colorScheme.primary, selected = sourceId == 0L) {
+                    onSource(0L)
+                }
+            }
+            items(visibleSources, key = { "src-${it.id}" }) { s ->
+                SourceBubble(label = s.name, text = initials(s.name), color = sourceColor(s.name), selected = sourceId == s.id) {
+                    onSource(s.id)
+                }
+            }
+        }
+
+        if (categories.isNotEmpty()) {
+            val tabs = buildList {
+                add(0L to "Todas")
+                categories.forEach { add(it.id to it.name) }
+                if (hasUncategorized) add(-1L to "Sem categoria")
+            }
+            val selectedIndex = tabs.indexOfFirst { it.first == categoryId }.coerceAtLeast(0)
+            ScrollableTabRow(
+                selectedTabIndex = selectedIndex,
+                edgePadding = 12.dp,
+                containerColor = Color.Transparent
+            ) {
+                tabs.forEachIndexed { i, (id, label) ->
+                    Tab(selected = i == selectedIndex, onClick = { onCategory(id) }, text = { Text(label, maxLines = 1) })
+                }
+            }
+        } else {
+            HorizontalDivider()
+        }
+
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Filter.entries.forEach { f ->
+                FilterChip(selected = filter == f, onClick = { onFilter(f) }, label = { Text(f.label) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SourceBubble(label: String, text: String, color: Color, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.width(64.dp).clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(color.copy(alpha = 0.18f))
+                .then(if (selected) Modifier.border(2.dp, color, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(text, style = MaterialTheme.typography.titleSmall, color = color, fontWeight = FontWeight.Bold)
+        }
+        Text(
+            label,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
 }

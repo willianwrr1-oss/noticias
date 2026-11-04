@@ -18,6 +18,9 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class OpenMode { IN_APP, EXTERNAL }
 
+/** Visual do cabeçalho da tela inicial e do menu de configurações: novo ou o clássico anterior. */
+enum class VisualStyle { NEW, CLASSIC }
+
 /** Estilo visual da lista de notícias. */
 enum class LayoutStyle { CARDS, LIST, MAGAZINE }
 
@@ -32,7 +35,21 @@ class SettingsStore(private val ctx: Context) {
         val blockPopups = booleanPreferencesKey("block_popups")
         val layout = stringPreferencesKey("layout")
         val readerMode = booleanPreferencesKey("reader_mode")
+        val headerStyle = stringPreferencesKey("header_style")
+        val settingsStyle = stringPreferencesKey("settings_style")
     }
+
+    val headerStyle: Flow<VisualStyle> = ctx.dataStore.data.map { prefs ->
+        runCatching { VisualStyle.valueOf(prefs[Keys.headerStyle] ?: "NEW") }.getOrDefault(VisualStyle.NEW)
+    }
+
+    suspend fun setHeaderStyle(v: VisualStyle) = ctx.dataStore.edit { it[Keys.headerStyle] = v.name }
+
+    val settingsStyle: Flow<VisualStyle> = ctx.dataStore.data.map { prefs ->
+        runCatching { VisualStyle.valueOf(prefs[Keys.settingsStyle] ?: "NEW") }.getOrDefault(VisualStyle.NEW)
+    }
+
+    suspend fun setSettingsStyle(v: VisualStyle) = ctx.dataStore.edit { it[Keys.settingsStyle] = v.name }
 
     /** Abrir as matérias no modo leitura (só texto e imagens, sem anúncios). Ligado por padrão. */
     val readerMode: Flow<Boolean> = ctx.dataStore.data.map { it[Keys.readerMode] ?: true }

@@ -7,6 +7,7 @@ import br.com.noticiastech.NewsApp
 import br.com.noticiastech.data.ArticleWithSource
 import br.com.noticiastech.data.Category
 import br.com.noticiastech.data.LayoutStyle
+import br.com.noticiastech.data.VisualStyle
 import br.com.noticiastech.data.OpenMode
 import br.com.noticiastech.data.Source
 import br.com.noticiastech.data.ThemeMode
@@ -92,6 +93,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.settings.browser.stateIn(viewModelScope, SharingStarted.Eagerly, "")
     val layout: StateFlow<LayoutStyle> =
         repo.settings.layout.stateIn(viewModelScope, SharingStarted.Eagerly, LayoutStyle.CARDS)
+    val headerStyle: StateFlow<VisualStyle> =
+        repo.settings.headerStyle.stateIn(viewModelScope, SharingStarted.Eagerly, VisualStyle.NEW)
+    val settingsStyle: StateFlow<VisualStyle> =
+        repo.settings.settingsStyle.stateIn(viewModelScope, SharingStarted.Eagerly, VisualStyle.NEW)
     val readerMode: StateFlow<Boolean> =
         repo.settings.readerMode.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val blockPopups: StateFlow<Boolean> =
@@ -220,6 +225,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setLayout(style: LayoutStyle) {
         viewModelScope.launch { repo.settings.setLayout(style) }
+    }
+
+    fun setHeaderStyle(style: VisualStyle) {
+        viewModelScope.launch { repo.settings.setHeaderStyle(style) }
+    }
+
+    fun setSettingsStyle(style: VisualStyle) {
+        viewModelScope.launch { repo.settings.setSettingsStyle(style) }
     }
 
     fun setReaderMode(enabled: Boolean) {
