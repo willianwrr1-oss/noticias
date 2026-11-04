@@ -15,11 +15,17 @@ private val ptBR = Locale("pt", "BR")
 
 fun relativeTime(ts: Long): String {
     val minutes = (System.currentTimeMillis() - ts) / 60_000
+    val hours = minutes / 60
+    val days = hours / 24
     return when {
         minutes < 1 -> "agora"
-        minutes < 60 -> "há $minutes min"
-        minutes < 24 * 60 -> "há ${minutes / 60} h"
-        else -> DateTimeFormatter.ofPattern("dd/MM HH:mm", ptBR)
+        minutes == 1L -> "há 1 minuto"
+        minutes < 60 -> "há $minutes minutos"
+        hours == 1L -> "há 1 hora"
+        hours < 24 -> "há $hours horas"
+        days == 1L -> "há 1 dia"
+        days < 7 -> "há $days dias"
+        else -> DateTimeFormatter.ofPattern("dd/MM/yyyy", ptBR)
             .format(Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()))
     }
 }

@@ -52,6 +52,11 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
         else -> HomeScreen(
             vm = vm,
             onOpenArticle = openArticle,
+            onShare = { a -> shareLink(context, a.title, a.url) },
+            onOpenExternal = { a ->
+                vm.setRead(a.url, true)
+                openExternal(context, a.url, browser)
+            },
             onSources = { screen = SOURCES },
             onSettings = { screen = SETTINGS }
         )

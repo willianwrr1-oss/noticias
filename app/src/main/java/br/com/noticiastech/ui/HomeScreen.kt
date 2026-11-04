@@ -1,12 +1,15 @@
 package br.com.noticiastech.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -15,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -23,6 +27,8 @@ import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,13 +66,25 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.noticiastech.data.Article
 import br.com.noticiastech.data.ArticleWithSource
+import br.com.noticiastech.data.LayoutStyle
 import coil.compose.AsyncImage
+
+private val SOURCE_COLORS = listOf(
+    Color(0xFF1E88E5), Color(0xFFB8860B), Color(0xFF43A047), Color(0xFFE53935),
+    Color(0xFF8E24AA), Color(0xFF00897B), Color(0xFFF4511E), Color(0xFF3949AB)
+)
+
+/** Cor fixa para cada fonte, para reconhecer de longe de onde veio a notícia. */
+private fun sourceColor(name: String): Color =
+    SOURCE_COLORS[(name.lowercase().hashCode() and 0x7fffffff) % SOURCE_COLORS.size]
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun HomeScreen(
     vm: MainViewModel,
     onOpenArticle: (Article) -> Unit,
+    onShare: (Article) -> Unit,
+    onOpenExternal: (Article) -> Unit,
     onSources: () -> Unit,
     onSettings: () -> Unit
 ) {
@@ -77,6 +95,7 @@ fun HomeScreen(
     val query by vm.query.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val unread by vm.unread.collectAsStateWithLifecycle()
+    val layout by vm.layout.collectAsStateWithLifecycle()
 
     var searching by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -230,12 +249,22 @@ fun HomeScreen(
                             }
                         }
                         items(list, key = { it.article.url }) { item ->
-                            ArticleRow(
-                                item = item,
-                                onClick = { onOpenArticle(item.article) },
-                                onToggleFavorite = { vm.toggleFavorite(item.article.url, item.article.favorite) },
-                                onToggleRead = { vm.setRead(item.article.url, !item.article.read) }
-                            )
+                            val a = item.article
+                            val open = { onOpenArticle(a) }
+                            val fav = { vm.toggleFavorite(a.url, a.favorite) }
+                            val read = { vm.setRead(a.url, !a.read) }
+                            val share = { onShare(a) }
+                            val external = { onOpenExternal(a) }
+                            val isFirstOfDay = list.first().article.url == a.url
+
+                            when {
+                                layout == LayoutStyle.CARDS ->
+                                    ArticleCard(item, false, open, fav, read, share, external)
+                                layout == LayoutStyle.MAGAZINE && isFirstOfDay ->
+                                    ArticleCard(item, true, open, fav, read, share, external)
+                                else ->
+                                    ArticleRow(item, open, fav, read)
+                            }
                         }
                     }
                 }
@@ -244,6 +273,129 @@ fun HomeScreen(
     }
 }
 
+/** Cartão grande: imagem em cima, título, fonte colorida e tempo. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArticleCard(
+    item: ArticleWithSource,
+    showSummary: Boolean,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onToggleRead: () -> Unit,
+    onShare: () -> Unit,
+    onOpenExternal: () -> Unit
+) {
+    val a = item.article
+    val fade = if (a.read) 0.65f else 1f
+    val accent = sourceColor(item.sourceName)
+    var menu by remember { mutableStateOf(false) }
+
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(12.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Column(Modifier.combinedClickable(onClick = onClick, onLongClick = onToggleRead)) {
+            Box {
+                if (a.imageUrl != null) {
+                    AsyncImage(
+                        model = a.imageUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(16f / 9f)
+                            .alpha(fade)
+                    )
+                } else {
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(56.dp)
+                            .background(accent.copy(alpha = 0.18f))
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.35f))
+                ) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Mais opções", tint = Color.White)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(if (a.read) "Marcar como não lida" else "Marcar como lida") },
+                            onClick = { menu = false; onToggleRead() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text(if (a.favorite) "Remover dos favoritos" else "Favoritar") },
+                            onClick = { menu = false; onToggleFavorite() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Compartilhar") },
+                            onClick = { menu = false; onShare() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Abrir no navegador") },
+                            onClick = { menu = false; onOpenExternal() }
+                        )
+                    }
+                }
+            }
+
+            Column(Modifier.padding(start = 16.dp, end = 8.dp, top = 14.dp, bottom = 8.dp)) {
+                Text(
+                    a.title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = if (a.read) FontWeight.Normal else FontWeight.Medium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.alpha(fade)
+                )
+                if (showSummary && a.summary.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        a.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            item.sourceName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = accent
+                        )
+                        Text(
+                            relativeTime(a.publishedAt).replaceFirstChar { it.uppercase() },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = onToggleFavorite) {
+                        Icon(
+                            if (a.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
+                            contentDescription = if (a.favorite) "Remover dos favoritos" else "Favoritar",
+                            tint = if (a.favorite) accent else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Linha compacta: texto à esquerda, miniatura à direita. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ArticleRow(
@@ -254,6 +406,7 @@ private fun ArticleRow(
 ) {
     val a = item.article
     val fade = if (a.read) 0.6f else 1f
+    val accent = sourceColor(item.sourceName)
 
     Row(
         modifier = Modifier
@@ -266,7 +419,7 @@ private fun ArticleRow(
             Text(
                 "${item.sourceName} · ${relativeTime(a.publishedAt)}",
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                color = accent
             )
             Spacer(Modifier.height(4.dp))
             Text(
@@ -304,8 +457,7 @@ private fun ArticleRow(
                 Icon(
                     if (a.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                     contentDescription = if (a.favorite) "Remover dos favoritos" else "Favoritar",
-                    tint = if (a.favorite) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant
+                    tint = if (a.favorite) accent else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

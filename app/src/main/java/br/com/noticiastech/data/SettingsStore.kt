@@ -18,6 +18,9 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class OpenMode { IN_APP, EXTERNAL }
 
+/** Estilo visual da lista de notícias. */
+enum class LayoutStyle { CARDS, LIST, MAGAZINE }
+
 class SettingsStore(private val ctx: Context) {
 
     private object Keys {
@@ -27,7 +30,14 @@ class SettingsStore(private val ctx: Context) {
         val hours = intPreferencesKey("refresh_hours")
         val seeded = booleanPreferencesKey("seeded")
         val blockPopups = booleanPreferencesKey("block_popups")
+        val layout = stringPreferencesKey("layout")
     }
+
+    val layout: Flow<LayoutStyle> = ctx.dataStore.data.map { prefs ->
+        runCatching { LayoutStyle.valueOf(prefs[Keys.layout] ?: "CARDS") }.getOrDefault(LayoutStyle.CARDS)
+    }
+
+    suspend fun setLayout(v: LayoutStyle) = ctx.dataStore.edit { it[Keys.layout] = v.name }
 
     /** Bloqueio de pop-ups, redirecionamentos e anúncios no leitor do app (ligado por padrão). */
     val blockPopups: Flow<Boolean> = ctx.dataStore.data.map { it[Keys.blockPopups] ?: true }

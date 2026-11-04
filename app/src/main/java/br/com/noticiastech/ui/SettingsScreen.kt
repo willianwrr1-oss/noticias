@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.noticiastech.data.LayoutStyle
 import br.com.noticiastech.data.OpenMode
 import br.com.noticiastech.data.ThemeMode
 
@@ -46,6 +47,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val browser by vm.browser.collectAsStateWithLifecycle()
     val hours by vm.refreshHours.collectAsStateWithLifecycle()
     val blockPopups by vm.blockPopups.collectAsStateWithLifecycle()
+    val layout by vm.layout.collectAsStateWithLifecycle()
     val browsers = remember { installedBrowsers(context) }
 
     Scaffold(
@@ -72,6 +74,17 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
             RadioRow(theme == ThemeMode.LIGHT, "Claro") { vm.setTheme(ThemeMode.LIGHT) }
             RadioRow(theme == ThemeMode.DARK, "Noturno") { vm.setTheme(ThemeMode.DARK) }
+
+            SectionTitle("Layout da lista")
+            RadioRow(layout == LayoutStyle.CARDS, "Cartões", "Imagem grande, título e fonte em destaque") {
+                vm.setLayout(LayoutStyle.CARDS)
+            }
+            RadioRow(layout == LayoutStyle.LIST, "Lista compacta", "Mais notícias por tela, imagem pequena ao lado") {
+                vm.setLayout(LayoutStyle.LIST)
+            }
+            RadioRow(layout == LayoutStyle.MAGAZINE, "Revista", "Primeira notícia do dia em destaque, o resto em lista") {
+                vm.setLayout(LayoutStyle.MAGAZINE)
+            }
 
             SectionTitle("Abrir notícias")
             RadioRow(openMode == OpenMode.IN_APP, "Na tela do app", "Leitor integrado, sem sair do aplicativo") {
