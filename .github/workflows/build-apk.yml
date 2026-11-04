@@ -28,6 +28,16 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Atualizar lista de bloqueio de anúncios
+        run: |
+          curl -fsSL --max-time 60 "https://pgl.yoyo.org/adservers/serverlist.php?hostformat=nohtml&showintro=0&mimetype=plaintext" -o /tmp/adhosts.txt || true
+          if [ -s /tmp/adhosts.txt ] && [ "$(wc -l < /tmp/adhosts.txt)" -gt 1000 ]; then
+            tr -d '\r' < /tmp/adhosts.txt > app/src/main/assets/adhosts.txt
+            echo "Lista atualizada: $(wc -l < app/src/main/assets/adhosts.txt) domínios"
+          else
+            echo "Não foi possível baixar a lista; usando a que já está no projeto"
+          fi
+
       - name: Compilar APK
         run: gradle --no-daemon assembleRelease
 
