@@ -458,31 +458,16 @@ fun HomeScreen(
                         }
                     }
                 }
-                AnimatedVisibility(
+                BackToTopButton(
                     visible = showTop,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                    enter = fadeIn() + scaleIn(),
-                    exit = fadeOut() + scaleOut()
-                ) {
-                    FloatingActionButton(
-                        onClick = {
-                            scope.launch {
-                                if (listState.firstVisibleItemIndex > 8) listState.scrollToItem(8)
-                                listState.animateScrollToItem(0)
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        containerColor = Color(0xFF2F6FEB),
-                        contentColor = Color.White,
-                        modifier = Modifier.size(52.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.ArrowBack,
-                            contentDescription = "Voltar ao topo",
-                            modifier = Modifier.rotate(90f)
-                        )
+                    onClick = {
+                        scope.launch {
+                            if (listState.firstVisibleItemIndex > 8) listState.scrollToItem(8)
+                            listState.animateScrollToItem(0)
+                        }
                     }
-                }
+                )
             }
         }
     }
@@ -1043,5 +1028,31 @@ private fun CollapsingHeader(
             scrollBehavior = scrollBehavior
         )
         FilterRow(filter, onFilter, categories, categoryId, hasUncategorized, onCategory, sources, sourceId, onSource)
+    }
+}
+
+
+/** Botão azul "voltar ao topo". Fica em função própria para não herdar o receptor da coluna. */
+@Composable
+private fun BackToTopButton(visible: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn() + scaleIn(),
+        exit = fadeOut() + scaleOut()
+    ) {
+        FloatingActionButton(
+            onClick = onClick,
+            shape = RoundedCornerShape(16.dp),
+            containerColor = Color(0xFF2F6FEB),
+            contentColor = Color.White,
+            modifier = Modifier.size(52.dp)
+        ) {
+            Icon(
+                Icons.Default.ArrowBack,
+                contentDescription = "Voltar ao topo",
+                modifier = Modifier.rotate(90f)
+            )
+        }
     }
 }
