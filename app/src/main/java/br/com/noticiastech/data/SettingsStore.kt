@@ -18,8 +18,11 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class OpenMode { IN_APP, EXTERNAL }
 
-/** Visual do cabeçalho da tela inicial e do menu de configurações: novo ou o clássico anterior. */
-enum class VisualStyle { NEW, CLASSIC }
+/** Visual do cabeçalho da tela inicial: A compacto, B que encolhe ao rolar, C revista, ou o clássico. */
+enum class HeaderStyle { A, B, C, CLASSIC }
+
+/** Visual do menu de configurações: A cartões, B seletores, C menu com subtelas, ou o clássico. */
+enum class SettingsLook { A, B, C, CLASSIC }
 
 /** Estilo visual da lista de notícias. */
 enum class LayoutStyle { CARDS, LIST, MAGAZINE }
@@ -39,17 +42,17 @@ class SettingsStore(private val ctx: Context) {
         val settingsStyle = stringPreferencesKey("settings_style")
     }
 
-    val headerStyle: Flow<VisualStyle> = ctx.dataStore.data.map { prefs ->
-        runCatching { VisualStyle.valueOf(prefs[Keys.headerStyle] ?: "NEW") }.getOrDefault(VisualStyle.NEW)
+    val headerStyle: Flow<HeaderStyle> = ctx.dataStore.data.map { prefs ->
+        runCatching { HeaderStyle.valueOf(prefs[Keys.headerStyle] ?: "C") }.getOrDefault(HeaderStyle.C)
     }
 
-    suspend fun setHeaderStyle(v: VisualStyle) = ctx.dataStore.edit { it[Keys.headerStyle] = v.name }
+    suspend fun setHeaderStyle(v: HeaderStyle) = ctx.dataStore.edit { it[Keys.headerStyle] = v.name }
 
-    val settingsStyle: Flow<VisualStyle> = ctx.dataStore.data.map { prefs ->
-        runCatching { VisualStyle.valueOf(prefs[Keys.settingsStyle] ?: "NEW") }.getOrDefault(VisualStyle.NEW)
+    val settingsStyle: Flow<SettingsLook> = ctx.dataStore.data.map { prefs ->
+        runCatching { SettingsLook.valueOf(prefs[Keys.settingsStyle] ?: "A") }.getOrDefault(SettingsLook.A)
     }
 
-    suspend fun setSettingsStyle(v: VisualStyle) = ctx.dataStore.edit { it[Keys.settingsStyle] = v.name }
+    suspend fun setSettingsStyle(v: SettingsLook) = ctx.dataStore.edit { it[Keys.settingsStyle] = v.name }
 
     /** Abrir as matérias no modo leitura (só texto e imagens, sem anúncios). Ligado por padrão. */
     val readerMode: Flow<Boolean> = ctx.dataStore.data.map { it[Keys.readerMode] ?: true }

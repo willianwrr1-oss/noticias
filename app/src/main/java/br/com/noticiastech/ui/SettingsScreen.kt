@@ -1,6 +1,8 @@
 package br.com.noticiastech.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -17,7 +19,14 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import br.com.noticiastech.data.VisualStyle
+import br.com.noticiastech.data.HeaderStyle
+import br.com.noticiastech.data.SettingsLook
+import androidx.compose.foundation.border
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.draw.clip
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -77,6 +86,7 @@ import br.com.noticiastech.data.ThemeMode
 @Composable
 fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
+    var page by rememberSaveable { mutableStateOf("") }
 
     val context = LocalContext.current
     val theme by vm.theme.collectAsStateWithLifecycle()
@@ -91,20 +101,26 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val headerStyle by vm.headerStyle.collectAsStateWithLifecycle()
     val settingsStyle by vm.settingsStyle.collectAsStateWithLifecycle()
 
-    var showAbout by rememberSaveable { mutableStateOf(false) }
     var showCategoryDialog by rememberSaveable { mutableStateOf(false) }
     var editingCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var categoryName by rememberSaveable { mutableStateOf("") }
     var categoryError by rememberSaveable { mutableStateOf<String?>(null) }
     var categoryToDelete by remember { mutableStateOf<Category?>(null) }
     val browsers = remember { installedBrowsers(context) }
+    val look = settingsStyle
+    val subPage = if (look == SettingsLook.C) page else ""
+    BackHandler(enabled = subPage.isNotEmpty()) { page = "" }
+    val pageTitles = mapOf(
+        "appearance" to "Aparência", "reading" to "Leitura", "sources" to "Fontes e categorias",
+        "update" to "Atualização", "visual" to "Visual do app", "about" to "Sobre o aplicativo"
+    )
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Configurações") },
+                title = { Text(pageTitles[subPage] ?: "Configurações") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { if (subPage.isNotEmpty()) page = "" else onBack() }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
                     }
                 }
@@ -117,21 +133,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.Top
         ) {
-            if (settingsStyle == VisualStyle.NEW) {
-                NewSettingsSections(
-                    vm = vm,
-                    theme = theme,
-                    layout = layout,
-                    openMode = openMode,
-                    browser = browser,
-                    browsers = browsers,
-                    hours = hours,
-                    readerMode = readerMode,
-                    blockPopups = blockPopups,
-                    headerStyle = headerStyle,
-                    settingsStyle = settingsStyle
-                )
-            } else {
+            if (look == SettingsLook.CLASSIC) {
             SectionTitle("Aparência")
             RadioRow(theme == ThemeMode.SYSTEM, "Seguir o sistema", "Acompanha o modo escuro do celular") {
                 vm.setTheme(ThemeMode.SYSTEM)
@@ -221,26 +223,35 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            RadioRow(headerStyle == VisualStyle.NEW, "Revista (novo)", "Data, fontes em bolinhas e categorias em abas") {
-                vm.setHeaderStyle(VisualStyle.NEW)
-            }
-            RadioRow(headerStyle == VisualStyle.CLASSIC, "Clássico", "Linhas de filtros com chips") {
-                vm.setHeaderStyle(VisualStyle.CLASSIC)
+            headerOptions.forEach { o ->
+                RadioRow(headerStyle == o.value, o.label, o.sub) { vm.setHeaderStyle(o.value) }
             }
             Text(
                 "Menu de configurações",
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
             )
-            RadioRow(settingsStyle == VisualStyle.NEW, "Cartões agrupados (novo)", "Seções em cartões, com ícones") {
-                vm.setSettingsStyle(VisualStyle.NEW)
+            lookOptions.forEach { o ->
+                RadioRow(settingsStyle == o.value, o.label, o.sub) { vm.setSettingsStyle(o.value) }
             }
-            RadioRow(settingsStyle == VisualStyle.CLASSIC, "Lista clássica", "Opções em lista, com botões de seleção") {
-                vm.setSettingsStyle(VisualStyle.CLASSIC)
+            } else if (look == SettingsLook.C && subPage == "") {
+                GroupCard {
+                    CardRow(Icons.Default.Star, "Aparência", "Tema e layout da lista", divider = false) { page = "appearance" }
+                    CardRow(Icons.Default.Home, "Leitura", "Abrir notícias, modo leitura, pop-ups") { page = "reading" }
+                    CardRow(Icons.Default.Settings, "Fontes e categorias", "Categorias das fontes") { page = "sources" }
+                    CardRow(Icons.Default.Refresh, "Atualização", "Atualização automática") { page = "update" }
+                    CardRow(Icons.Default.Menu, "Visual do app", "Cabeçalho e menu de configurações") { page = "visual" }
+                    CardRow(Icons.Default.Info, "Sobre o app", "Versão ${BuildConfig.VERSION_NAME}") { page = "about" }
+                }
+            } else if (subPage != "sources" && subPage != "about") {
+                SettingsSections(
+                    vm = vm, theme = theme, layout = layout, openMode = openMode, browser = browser,
+                    browsers = browsers, hours = hours, readerMode = readerMode, blockPopups = blockPopups,
+                    headerStyle = headerStyle, settingsStyle = settingsStyle, only = subPage
+                )
             }
 
-            }
-
+            if (look != SettingsLook.C || subPage == "sources") {
             SectionTitle("Categorias de fontes")
             if (categories.isEmpty()) {
                 Text(
@@ -341,13 +352,9 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
 
-            SectionTitle("Sobre o app")
-            ListItem(
-                headlineContent = { Text("W Notícias") },
-                supportingContent = { Text("Versão ${BuildConfig.VERSION_NAME} · atualizado em ${BuildConfig.BUILD_DATE}") },
-                modifier = Modifier.clickable { showAbout = true }
-            )
-            if (showAbout) AboutDialog(onDismiss = { showAbout = false })
+            }
+
+            if (look != SettingsLook.C || subPage == "about") AboutCard()
 
             Spacer(Modifier.height(32.dp))
         }
@@ -355,84 +362,88 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AboutDialog(onDismiss: () -> Unit) {
+private fun AboutCard() {
     val context = LocalContext.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Sobre") },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    "W Notícias",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "Agregador de notícias de tecnologia e de sites regionais, com leitor " +
-                        "integrado, bloqueio de pop-ups e anúncios, categorias e fontes personalizáveis.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider()
-                AboutRow("Versão", BuildConfig.VERSION_NAME)
-                AboutRow("Última atualização", BuildConfig.BUILD_DATE)
-                AboutRow("Compatibilidade", "Android 13 ou superior")
-                HorizontalDivider()
-                AboutRow("Desenvolvido por", BuildConfig.OWNER_NAME)
-                AboutRow("Contato", BuildConfig.OWNER_CONTACT)
-                Spacer(Modifier.height(8.dp))
-                OutlinedButton(
-                    onClick = {
-                        val intent = Intent(Intent.ACTION_SENDTO).apply {
-                            data = Uri.parse("mailto:${BuildConfig.OWNER_CONTACT}")
-                            putExtra(Intent.EXTRA_SUBJECT, "W Notícias ${BuildConfig.VERSION_NAME}")
-                        }
-                        try {
-                            context.startActivity(intent)
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, "Nenhum app de e-mail encontrado", Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Enviar e-mail") }
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    "Proteção de dados",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    "O aplicativo não coleta nem envia dados pessoais. A internet é usada apenas " +
-                        "para buscar as notícias dos sites cadastrados e abrir as matérias. Fontes, " +
-                        "categorias, favoritos e preferências ficam somente neste aparelho.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+    Surface(
+        shape = RoundedCornerShape(28.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Column(modifier = Modifier.padding(20.dp)) {
+            Text("Sobre o aplicativo", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            AboutRow("Aplicativo", "W Notícias", divider = false)
+            AboutRow("Versão atual", BuildConfig.VERSION_NAME)
+            AboutRow("Última atualização", BuildConfig.BUILD_DATE)
+            AboutRow("Compatível com", "Android 13 ou superior")
+            AboutRow("Desenvolvedor", BuildConfig.OWNER_NAME)
+            AboutRow("Contato", BuildConfig.OWNER_CONTACT)
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = {
+                    val intent = Intent(Intent.ACTION_SENDTO).apply {
+                        data = Uri.parse("mailto:${BuildConfig.OWNER_CONTACT}")
+                        putExtra(Intent.EXTRA_SUBJECT, "W Notícias ${BuildConfig.VERSION_NAME}")
+                    }
+                    try {
+                        context.startActivity(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        Toast.makeText(context, "Nenhum app de e-mail encontrado", Toast.LENGTH_SHORT).show()
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Enviar e-mail") }
+            Spacer(Modifier.height(20.dp))
+            Text("Novidades desta versão", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(8.dp))
+            listOf(
+                "Cabeçalho e menu de configurações com visuais à escolha: A, B, C ou clássico",
+                "Categorias de fontes, com filtros na tela inicial",
+                "Modo leitura sem anúncios e bloqueio de pop-ups",
+                "A lista mantém a posição ao voltar de uma matéria"
+            ).forEach { item ->
+                Row(modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp)) {
+                    Text("•", style = MaterialTheme.typography.bodyLarge)
+                    Spacer(Modifier.width(10.dp))
+                    Text(item, style = MaterialTheme.typography.bodyLarge)
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fechar") } }
-    )
+            Spacer(Modifier.height(16.dp))
+            Text("Proteção de dados", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "O aplicativo não coleta nem envia dados pessoais. A internet é usada apenas para buscar " +
+                    "as notícias dos sites cadastrados e abrir as matérias. Fontes, categorias, favoritos e " +
+                    "preferências ficam somente neste aparelho.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
 }
 
 @Composable
-private fun AboutRow(label: String, value: String) {
+private fun AboutRow(label: String, value: String, divider: Boolean = true) {
+    if (divider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f)
         )
-        Spacer(Modifier.width(8.dp))
-        Text(value, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1.2f))
+        Spacer(Modifier.width(12.dp))
+        Text(
+            value,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.3f)
+        )
     }
 }
 
@@ -476,7 +487,21 @@ private fun RadioRow(
 }
 
 
-private data class Opt<T>(val value: T, val label: String, val sub: String? = null)
+private data class Opt<T>(val value: T, val label: String, val sub: String? = null, val short: String? = null)
+
+private val headerOptions = listOf(
+    Opt(HeaderStyle.A, "Opção A · Compacto", "Uma linha de filtros; as fontes abrem num painel"),
+    Opt(HeaderStyle.B, "Opção B · Título que encolhe", "Título grande que diminui ao rolar a lista"),
+    Opt(HeaderStyle.C, "Opção C · Revista", "Data, fontes em bolinhas e categorias em abas"),
+    Opt(HeaderStyle.CLASSIC, "Clássico", "Três linhas de filtros com chips")
+)
+
+private val lookOptions = listOf(
+    Opt(SettingsLook.A, "Opção A · Cartões agrupados", "Seções em cartões, com ícones"),
+    Opt(SettingsLook.B, "Opção B · Seletores", "Botões lado a lado e miniaturas de layout"),
+    Opt(SettingsLook.C, "Opção C · Menu com subtelas", "Lista de seções; cada uma abre sua tela"),
+    Opt(SettingsLook.CLASSIC, "Clássico", "Lista longa com botões de seleção")
+)
 
 @Composable
 private fun <T> ChoiceDialog(
@@ -541,8 +566,73 @@ private fun CardRow(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun NewSettingsSections(
+private fun <T> SegRow(options: List<Opt<T>>, selected: T, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        options.forEachIndexed { i, o ->
+            SegmentedButton(
+                selected = selected == o.value,
+                onClick = { onSelect(o.value) },
+                shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                label = { Text(o.short ?: o.label, maxLines = 1) }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LayoutThumbs(selected: LayoutStyle, onSelect: (LayoutStyle) -> Unit) {
+    val bar = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.25f)
+    val primary = MaterialTheme.colorScheme.primary
+    val outline = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        listOf(
+            LayoutStyle.CARDS to "Cartões",
+            LayoutStyle.LIST to "Compacta",
+            LayoutStyle.MAGAZINE to "Revista"
+        ).forEach { (st, label) ->
+            val sel = selected == st
+            val shape = RoundedCornerShape(12.dp)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(shape)
+                    .border(if (sel) 2.dp else 1.dp, if (sel) primary else outline, shape)
+                    .clickable { onSelect(st) }
+                    .padding(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    val heights = when (st) {
+                        LayoutStyle.CARDS -> listOf(30, 6)
+                        LayoutStyle.LIST -> listOf(12, 12, 12)
+                        LayoutStyle.MAGAZINE -> listOf(22, 8, 8)
+                    }
+                    heights.forEach { h ->
+                        Box(Modifier.fillMaxWidth().height(h.dp).background(bar, RoundedCornerShape(2.dp)))
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (sel) primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/** Seções das configurações em cartões (A), seletores (B) ou subtelas (C, via [only]). */
+@Composable
+private fun SettingsSections(
     vm: MainViewModel,
     theme: ThemeMode,
     layout: LayoutStyle,
@@ -552,14 +642,17 @@ private fun NewSettingsSections(
     hours: Int,
     readerMode: Boolean,
     blockPopups: Boolean,
-    headerStyle: VisualStyle,
-    settingsStyle: VisualStyle
+    headerStyle: HeaderStyle,
+    settingsStyle: SettingsLook,
+    only: String
 ) {
     var dialog by rememberSaveable { mutableStateOf("") }
     val close = { dialog = "" }
+    val seg = settingsStyle == SettingsLook.B && only == ""
+    val all = only == ""
 
     val themeOpts = listOf(
-        Opt(ThemeMode.SYSTEM, "Seguir o sistema", "Acompanha o modo escuro do celular"),
+        Opt(ThemeMode.SYSTEM, "Seguir o sistema", "Acompanha o modo escuro do celular", "Sistema"),
         Opt(ThemeMode.LIGHT, "Claro"),
         Opt(ThemeMode.DARK, "Noturno")
     )
@@ -577,51 +670,69 @@ private fun NewSettingsSections(
         Opt(1, "A cada hora"), Opt(3, "A cada 3 horas"), Opt(6, "A cada 6 horas"),
         Opt(12, "A cada 12 horas"), Opt(0, "Somente manual")
     )
-    val headerOpts = listOf(
-        Opt(VisualStyle.NEW, "Revista (novo)", "Data, fontes em bolinhas e categorias em abas"),
-        Opt(VisualStyle.CLASSIC, "Clássico", "Linhas de filtros com chips")
-    )
-    val settingsOpts = listOf(
-        Opt(VisualStyle.NEW, "Cartões agrupados (novo)", "Seções em cartões, com ícones"),
-        Opt(VisualStyle.CLASSIC, "Lista clássica", "Opções em lista, com botões de seleção")
-    )
+    val browserLabel = browserOpts.firstOrNull { it.value == browser }?.label ?: "Padrão do sistema"
 
-    SectionTitle("Aparência")
-    GroupCard {
-        CardRow(Icons.Default.Star, "Tema", themeOpts.first { it.value == theme }.label, divider = false) { dialog = "theme" }
-        CardRow(Icons.Default.Menu, "Layout da lista", layoutOpts.first { it.value == layout }.label) { dialog = "layout" }
+    if (seg) {
+        SectionTitle("Tema")
+        SegRow(themeOpts, theme) { vm.setTheme(it) }
+        SectionTitle("Layout da lista")
+        LayoutThumbs(layout) { vm.setLayout(it) }
+        SectionTitle("Abrir notícias")
+        SegRow(openOpts.map { it.copy(short = if (it.value == OpenMode.IN_APP) "Na tela do app" else "No navegador") }, openMode) { vm.setOpenMode(it) }
+        Spacer(Modifier.height(8.dp))
+        GroupCard {
+            CardRow(
+                Icons.Default.Edit, "Modo leitura", "Só texto e imagens, sem anúncios", divider = false,
+                trailing = { Switch(checked = readerMode, onCheckedChange = { vm.setReaderMode(it) }) }
+            ) { vm.setReaderMode(!readerMode) }
+            CardRow(
+                Icons.Default.Lock, "Bloquear pop-ups e anúncios", "Também na página normal",
+                trailing = { Switch(checked = blockPopups, onCheckedChange = { vm.setBlockPopups(it) }) }
+            ) { vm.setBlockPopups(!blockPopups) }
+            CardRow(Icons.Default.Share, "Navegador", browserLabel) { dialog = "browser" }
+        }
+    } else {
+        if (all || only == "appearance") {
+            SectionTitle("Aparência")
+            GroupCard {
+                CardRow(Icons.Default.Star, "Tema", themeOpts.first { it.value == theme }.label, divider = false) { dialog = "theme" }
+                CardRow(Icons.Default.Menu, "Layout da lista", layoutOpts.first { it.value == layout }.label) { dialog = "layout" }
+            }
+        }
+        if (all || only == "reading") {
+            SectionTitle("Leitura")
+            GroupCard {
+                CardRow(Icons.Default.Home, "Abrir notícias", openOpts.first { it.value == openMode }.label, divider = false) { dialog = "open" }
+                CardRow(
+                    Icons.Default.Edit, "Modo leitura", "Só texto e imagens, sem anúncios",
+                    trailing = { Switch(checked = readerMode, onCheckedChange = { vm.setReaderMode(it) }) }
+                ) { vm.setReaderMode(!readerMode) }
+                CardRow(
+                    Icons.Default.Lock, "Bloquear pop-ups e anúncios", "Também na página normal",
+                    trailing = { Switch(checked = blockPopups, onCheckedChange = { vm.setBlockPopups(it) }) }
+                ) { vm.setBlockPopups(!blockPopups) }
+                CardRow(Icons.Default.Share, "Navegador", browserLabel) { dialog = "browser" }
+            }
+        }
     }
 
-    SectionTitle("Leitura")
-    GroupCard {
-        CardRow(Icons.Default.Home, "Abrir notícias", openOpts.first { it.value == openMode }.label, divider = false) { dialog = "open" }
-        CardRow(
-            Icons.Default.Edit, "Modo leitura", "Só texto e imagens, sem anúncios",
-            trailing = { Switch(checked = readerMode, onCheckedChange = { vm.setReaderMode(it) }) }
-        ) { vm.setReaderMode(!readerMode) }
-        CardRow(
-            Icons.Default.Lock, "Bloquear pop-ups e anúncios", "Também na página normal",
-            trailing = { Switch(checked = blockPopups, onCheckedChange = { vm.setBlockPopups(it) }) }
-        ) { vm.setBlockPopups(!blockPopups) }
-        CardRow(
-            Icons.Default.Share, "Navegador",
-            browserOpts.firstOrNull { it.value == browser }?.label ?: "Padrão do sistema"
-        ) { dialog = "browser" }
+    if (all || only == "update") {
+        SectionTitle("Atualização")
+        GroupCard {
+            CardRow(
+                Icons.Default.Refresh, "Atualização automática",
+                hoursOpts.firstOrNull { it.value == hours }?.label ?: "A cada $hours horas",
+                divider = false
+            ) { dialog = "hours" }
+        }
     }
 
-    SectionTitle("Atualização")
-    GroupCard {
-        CardRow(
-            Icons.Default.Refresh, "Atualização automática",
-            hoursOpts.firstOrNull { it.value == hours }?.label ?: "A cada $hours horas",
-            divider = false
-        ) { dialog = "hours" }
-    }
-
-    SectionTitle("Visual do app")
-    GroupCard {
-        CardRow(Icons.Default.Info, "Cabeçalho da tela inicial", headerOpts.first { it.value == headerStyle }.label, divider = false) { dialog = "header" }
-        CardRow(Icons.Default.Menu, "Menu de configurações", settingsOpts.first { it.value == settingsStyle }.label) { dialog = "settings" }
+    if (all || only == "visual") {
+        SectionTitle("Visual do app")
+        GroupCard {
+            CardRow(Icons.Default.Info, "Cabeçalho da tela inicial", headerOptions.first { it.value == headerStyle }.label, divider = false) { dialog = "header" }
+            CardRow(Icons.Default.Menu, "Menu de configurações", lookOptions.first { it.value == settingsStyle }.label) { dialog = "look" }
+        }
     }
 
     when (dialog) {
@@ -630,7 +741,7 @@ private fun NewSettingsSections(
         "open" -> ChoiceDialog("Abrir notícias", openOpts, openMode, { vm.setOpenMode(it) }, close)
         "browser" -> ChoiceDialog("Navegador", browserOpts, browser, { vm.setBrowser(it) }, close)
         "hours" -> ChoiceDialog("Atualização automática", hoursOpts, hours, { vm.setRefreshHours(it) }, close)
-        "header" -> ChoiceDialog("Cabeçalho da tela inicial", headerOpts, headerStyle, { vm.setHeaderStyle(it) }, close)
-        "settings" -> ChoiceDialog("Menu de configurações", settingsOpts, settingsStyle, { vm.setSettingsStyle(it) }, close)
+        "header" -> ChoiceDialog("Cabeçalho da tela inicial", headerOptions, headerStyle, { vm.setHeaderStyle(it) }, close)
+        "look" -> ChoiceDialog("Menu de configurações", lookOptions, settingsStyle, { vm.setSettingsStyle(it) }, close)
     }
 }

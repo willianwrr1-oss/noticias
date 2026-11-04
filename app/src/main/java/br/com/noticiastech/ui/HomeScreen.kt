@@ -1,6 +1,10 @@
 package br.com.noticiastech.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.RowScope
@@ -11,7 +15,16 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
 import br.com.noticiastech.data.Category
 import br.com.noticiastech.data.Source
-import br.com.noticiastech.data.VisualStyle
+import br.com.noticiastech.data.HeaderStyle
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
+import androidx.compose.ui.input.nestedScroll.nestedScroll
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -118,6 +131,7 @@ fun HomeScreen(
     val categories by vm.categories.collectAsStateWithLifecycle()
     val categoryId by vm.categoryId.collectAsStateWithLifecycle()
     val headerStyle by vm.headerStyle.collectAsStateWithLifecycle()
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val refreshTick by vm.refreshTick.collectAsStateWithLifecycle()
 
@@ -153,30 +167,45 @@ fun HomeScreen(
             IconButton(onClick = { vm.refresh() }) {
                 Icon(Icons.Default.Refresh, contentDescription = "Atualizar")
             }
-            IconButton(onClick = { menuOpen = true }) {
-                Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
-            }
-            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                DropdownMenuItem(
-                    text = { Text("Marcar tudo como lido") },
-                    onClick = { menuOpen = false; vm.markAllRead() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Fontes") },
-                    onClick = { menuOpen = false; onSources() }
-                )
-                DropdownMenuItem(
-                    text = { Text("Configurações") },
-                    onClick = { menuOpen = false; onSettings() }
-                )
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
+                }
+                DropdownMenu(
+                    expanded = menuOpen,
+                    onDismissRequest = { menuOpen = false },
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    tonalElevation = 3.dp,
+                    shadowElevation = 8.dp,
+                    modifier = Modifier.widthIn(min = 230.dp)
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Marcar tudo como lido") },
+                        leadingIcon = { Icon(Icons.Default.Check, contentDescription = null) },
+                        onClick = { menuOpen = false; vm.markAllRead() }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Gerenciar fontes") },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                        onClick = { menuOpen = false; onSources() }
+                    )
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
+                    DropdownMenuItem(
+                        text = { Text("Configurações") },
+                        leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) },
+                        onClick = { menuOpen = false; onSettings() }
+                    )
+                }
             }
     }
 
     Scaffold(
+        modifier = if (headerStyle == HeaderStyle.B) Modifier.nestedScroll(scrollBehavior.nestedScrollConnection) else Modifier,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            if (headerStyle == VisualStyle.NEW) {
-                MagazineHeader(
+            when (headerStyle) {
+                HeaderStyle.C -> MagazineHeader(
                     unread = unread,
                     searching = searching,
                     query = query,
@@ -192,7 +221,40 @@ fun HomeScreen(
                     sourceId = sourceId,
                     onSource = vm::setSource
                 )
-            } else TopAppBar(
+                HeaderStyle.A -> CompactHeader(
+                    unread = unread,
+                    searching = searching,
+                    query = query,
+                    onQuery = vm::setQuery,
+                    actions = headerActions,
+                    filter = filter,
+                    onFilter = vm::setFilter,
+                    categories = categories,
+                    categoryId = categoryId,
+                    hasUncategorized = sources.any { it.enabled && it.categoryId == null },
+                    onCategory = vm::setCategoryFilter,
+                    sources = sources,
+                    sourceId = sourceId,
+                    onSource = vm::setSource
+                )
+                HeaderStyle.B -> CollapsingHeader(
+                    unread = unread,
+                    searching = searching,
+                    query = query,
+                    onQuery = vm::setQuery,
+                    actions = headerActions,
+                    filter = filter,
+                    onFilter = vm::setFilter,
+                    categories = categories,
+                    categoryId = categoryId,
+                    hasUncategorized = sources.any { it.enabled && it.categoryId == null },
+                    onCategory = vm::setCategoryFilter,
+                    sources = sources,
+                    sourceId = sourceId,
+                    onSource = vm::setSource,
+                    scrollBehavior = scrollBehavior
+                )
+                HeaderStyle.CLASSIC -> TopAppBar(
                 title = {
                     if (searching) {
                         TextField(
@@ -222,10 +284,11 @@ fun HomeScreen(
                 },
                 actions = headerActions
             )
+            }
         }
     ) { padding ->
         Column(Modifier.padding(padding)) {
-            if (headerStyle == VisualStyle.CLASSIC) {
+            if (headerStyle == HeaderStyle.CLASSIC) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -725,5 +788,204 @@ private fun SourceBubble(label: String, text: String, color: Color, selected: Bo
             color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(top = 4.dp)
         )
+    }
+}
+
+
+/** Linha única de filtros: fonte (abre painel), Não lidas, Favoritas e categorias. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun FilterRow(
+    filter: Filter,
+    onFilter: (Filter) -> Unit,
+    categories: List<Category>,
+    categoryId: Long,
+    hasUncategorized: Boolean,
+    onCategory: (Long) -> Unit,
+    sources: List<Source>,
+    sourceId: Long,
+    onSource: (Long) -> Unit
+) {
+    var sheet by remember { mutableStateOf(false) }
+    val sourceName = sources.firstOrNull { it.id == sourceId }?.name
+    LazyRow(
+        modifier = Modifier.padding(vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item {
+            FilterChip(
+                selected = sourceId != 0L,
+                onClick = { sheet = true },
+                label = { Text(sourceName ?: "Fontes", maxLines = 1) },
+                trailingIcon = { Icon(Icons.Default.ArrowDropDown, contentDescription = null) }
+            )
+        }
+        items(listOf(Filter.UNREAD, Filter.FAVORITES)) { f ->
+            FilterChip(
+                selected = filter == f,
+                onClick = { onFilter(if (filter == f) Filter.ALL else f) },
+                label = { Text(f.label) }
+            )
+        }
+        item { Spacer(Modifier.width(4.dp)) }
+        item {
+            FilterChip(selected = categoryId == 0L, onClick = { onCategory(0L) }, label = { Text("Todas") })
+        }
+        items(categories, key = { "cat-${it.id}" }) { c ->
+            FilterChip(selected = categoryId == c.id, onClick = { onCategory(c.id) }, label = { Text(c.name) })
+        }
+        if (hasUncategorized) {
+            item {
+                FilterChip(selected = categoryId == -1L, onClick = { onCategory(-1L) }, label = { Text("Sem categoria") })
+            }
+        }
+    }
+    if (sheet) {
+        val visible = sources.filter {
+            it.enabled && (categoryId == 0L ||
+                (categoryId == -1L && it.categoryId == null) ||
+                it.categoryId == categoryId)
+        }
+        ModalBottomSheet(onDismissRequest = { sheet = false }) {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                Text(
+                    "Fontes",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
+                )
+                val options = listOf(0L to "Todas as fontes") + visible.map { it.id to it.name }
+                options.forEach { (id, name) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSource(id); sheet = false }
+                            .padding(horizontal = 24.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = sourceId == id, onClick = null)
+                        Spacer(Modifier.width(16.dp))
+                        Text(name, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Cabeçalho compacto: título e contador na mesma barra, uma única linha de filtros. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CompactHeader(
+    unread: Int,
+    searching: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    filter: Filter,
+    onFilter: (Filter) -> Unit,
+    categories: List<Category>,
+    categoryId: Long,
+    hasUncategorized: Boolean,
+    onCategory: (Long) -> Unit,
+    sources: List<Source>,
+    sourceId: Long,
+    onSource: (Long) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.statusBars)
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                if (searching) {
+                    TextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        placeholder = { Text("Buscar nas notícias") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
+                    )
+                } else {
+                    Text("W Notícias", style = MaterialTheme.typography.titleLarge)
+                    if (unread > 0) {
+                        Text(
+                            "$unread não lidas",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+            actions()
+        }
+        FilterRow(filter, onFilter, categories, categoryId, hasUncategorized, onCategory, sources, sourceId, onSource)
+    }
+}
+
+/** Cabeçalho com título grande que encolhe ao rolar a lista; os filtros ficam fixos. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CollapsingHeader(
+    unread: Int,
+    searching: Boolean,
+    query: String,
+    onQuery: (String) -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    filter: Filter,
+    onFilter: (Filter) -> Unit,
+    categories: List<Category>,
+    categoryId: Long,
+    hasUncategorized: Boolean,
+    onCategory: (Long) -> Unit,
+    sources: List<Source>,
+    sourceId: Long,
+    onSource: (Long) -> Unit,
+    scrollBehavior: TopAppBarScrollBehavior
+) {
+    Column(modifier = Modifier.background(MaterialTheme.colorScheme.background)) {
+        LargeTopAppBar(
+            title = {
+                if (searching) {
+                    TextField(
+                        value = query,
+                        onValueChange = onQuery,
+                        placeholder = { Text("Buscar nas notícias") },
+                        singleLine = true,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent
+                        )
+                    )
+                } else {
+                    Column {
+                        Text("W Notícias", maxLines = 1)
+                        if (unread > 0) {
+                            Text(
+                                "$unread não lidas",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            },
+            actions = actions,
+            scrollBehavior = scrollBehavior
+        )
+        FilterRow(filter, onFilter, categories, categoryId, hasUncategorized, onCategory, sources, sourceId, onSource)
     }
 }
