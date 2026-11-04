@@ -26,7 +26,13 @@ class SettingsStore(private val ctx: Context) {
         val browser = stringPreferencesKey("browser")
         val hours = intPreferencesKey("refresh_hours")
         val seeded = booleanPreferencesKey("seeded")
+        val blockPopups = booleanPreferencesKey("block_popups")
     }
+
+    /** Bloqueio de pop-ups, redirecionamentos e anúncios no leitor do app (ligado por padrão). */
+    val blockPopups: Flow<Boolean> = ctx.dataStore.data.map { it[Keys.blockPopups] ?: true }
+
+    suspend fun setBlockPopups(v: Boolean) = ctx.dataStore.edit { it[Keys.blockPopups] = v }
 
     val theme: Flow<ThemeMode> = ctx.dataStore.data.map { prefs ->
         runCatching { ThemeMode.valueOf(prefs[Keys.theme] ?: "SYSTEM") }.getOrDefault(ThemeMode.SYSTEM)

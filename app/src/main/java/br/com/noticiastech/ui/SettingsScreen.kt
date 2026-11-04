@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val openMode by vm.openMode.collectAsStateWithLifecycle()
     val browser by vm.browser.collectAsStateWithLifecycle()
     val hours by vm.refreshHours.collectAsStateWithLifecycle()
+    val blockPopups by vm.blockPopups.collectAsStateWithLifecycle()
     val browsers = remember { installedBrowsers(context) }
 
     Scaffold(
@@ -77,6 +79,25 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
             }
             RadioRow(openMode == OpenMode.EXTERNAL, "No navegador", "Abre a matéria no navegador escolhido") {
                 vm.setOpenMode(OpenMode.EXTERNAL)
+            }
+
+            SectionTitle("Leitor do app")
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Bloquear pop-ups e anúncios", style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        "Impede janelas abertas sozinhas, redirecionamentos e anúncios conhecidos",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                Switch(checked = blockPopups, onCheckedChange = { vm.setBlockPopups(it) })
             }
 
             SectionTitle(

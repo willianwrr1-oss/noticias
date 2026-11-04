@@ -20,6 +20,7 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     val context = LocalContext.current
     val openMode by vm.openMode.collectAsStateWithLifecycle()
     val browser by vm.browser.collectAsStateWithLifecycle()
+    val blockPopups by vm.blockPopups.collectAsStateWithLifecycle()
 
     var screen by rememberSaveable { mutableStateOf(HOME) }
     var readerUrl by rememberSaveable { mutableStateOf("") }
@@ -43,6 +44,7 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
             url = readerUrl,
             title = readerTitle,
             dark = dark,
+            blockPopups = blockPopups,
             onClose = { screen = HOME },
             onOpenExternal = { openExternal(context, readerUrl, browser) },
             onShare = { shareLink(context, readerTitle, readerUrl) }

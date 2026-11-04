@@ -66,6 +66,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         repo.settings.openMode.stateIn(viewModelScope, SharingStarted.Eagerly, OpenMode.IN_APP)
     val browser: StateFlow<String> =
         repo.settings.browser.stateIn(viewModelScope, SharingStarted.Eagerly, "")
+    val blockPopups: StateFlow<Boolean> =
+        repo.settings.blockPopups.stateIn(viewModelScope, SharingStarted.Eagerly, true)
     val refreshHours: StateFlow<Int> =
         repo.settings.refreshHours.stateIn(viewModelScope, SharingStarted.Eagerly, 3)
 
@@ -162,6 +164,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setOpenMode(mode: OpenMode) {
         viewModelScope.launch { repo.settings.setOpenMode(mode) }
+    }
+
+    fun setBlockPopups(enabled: Boolean) {
+        viewModelScope.launch { repo.settings.setBlockPopups(enabled) }
     }
 
     fun setBrowser(pkg: String) {

@@ -10,6 +10,7 @@ Aplicativo Android (13 ou superior) que reúne as notícias de vários sites de 
 - Notícias ficam salvas no celular por 30 dias (favoritas não são apagadas) e a lista funciona offline.
 - Atualização ao abrir, puxando a lista para baixo e automática em segundo plano (1, 3, 6, 12 horas ou só manual).
 - Abre a matéria dentro do app ou no navegador, com escolha de qual navegador usar.
+- Leitor do app com bloqueio de pop-ups, redirecionamentos automáticos e anúncios conhecidos (liga/desliga em Configurações).
 - Tema claro, noturno ou seguindo o sistema.
 - Toque longo numa notícia marca como lida/não lida.
 
