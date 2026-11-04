@@ -1,6 +1,17 @@
 package br.com.noticiastech.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.draw.rotate
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Edit
@@ -144,6 +155,26 @@ fun HomeScreen(
             delay(400)
             listState.animateScrollToItem(0)
         }
+    }
+
+    val scope = rememberCoroutineScope()
+    var showTop by remember { mutableStateOf(false) }
+
+    // O botão azul aparece quando você sobe a lista (depois de ter descido um pouco)
+    // e some ao voltar a descer ou ao chegar perto do início.
+    LaunchedEffect(listState) {
+        var prevIndex = listState.firstVisibleItemIndex
+        var prevOffset = listState.firstVisibleItemScrollOffset
+        snapshotFlow { listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+            .collect { (i, o) ->
+                val up = i < prevIndex || (i == prevIndex && o < prevOffset)
+                val down = i > prevIndex || (i == prevIndex && o > prevOffset)
+                if (i < 2) showTop = false
+                else if (up) showTop = true
+                else if (down) showTop = false
+                prevIndex = i
+                prevOffset = o
+            }
     }
 
     var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
@@ -425,6 +456,31 @@ fun HomeScreen(
                                     ArticleRow(item, open, fav, read)
                             }
                         }
+                    }
+                }
+                AnimatedVisibility(
+                    visible = showTop,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+                    enter = fadeIn() + scaleIn(),
+                    exit = fadeOut() + scaleOut()
+                ) {
+                    FloatingActionButton(
+                        onClick = {
+                            scope.launch {
+                                if (listState.firstVisibleItemIndex > 8) listState.scrollToItem(8)
+                                listState.animateScrollToItem(0)
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        containerColor = Color(0xFF2F6FEB),
+                        contentColor = Color.White,
+                        modifier = Modifier.size(52.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.ArrowBack,
+                            contentDescription = "Voltar ao topo",
+                            modifier = Modifier.rotate(90f)
+                        )
                     }
                 }
             }
