@@ -1,3 +1,7 @@
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -8,9 +12,9 @@ plugins {
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
 // Data/hora da compilação (horário de Brasília): vira a "última revisão" mostrada no app.
-val buildDate: String = java.time.ZonedDateTime
-    .now(java.time.ZoneId.of("America/Sao_Paulo"))
-    .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm"))
+val buildDate: String = ZonedDateTime
+    .now(ZoneId.of("America/Sao_Paulo"))
+    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm"))
 
 // Dados exibidos em Configurações > Sobre. Edite aqui se precisar mudar.
 val ownerName = "Willian"
