@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import br.com.noticiastech.BuildConfig
 import br.com.noticiastech.data.LayoutStyle
 import br.com.noticiastech.data.OpenMode
 import br.com.noticiastech.data.ThemeMode
@@ -133,8 +134,27 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 RadioRow(hours == h, label) { vm.setRefreshHours(h) }
             }
 
+            SectionTitle("Sobre o app")
+            InfoRow("Aplicativo", "W Notícias")
+            InfoRow("Proprietário", BuildConfig.OWNER_NAME)
+            InfoRow("Contato", BuildConfig.OWNER_CONTACT)
+            InfoRow("Versão atual", "${BuildConfig.VERSION_NAME} (compilação ${BuildConfig.VERSION_CODE})")
+            InfoRow("Última revisão", BuildConfig.BUILD_DATE)
+
             Spacer(Modifier.height(32.dp))
         }
+    }
+}
+
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(value, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

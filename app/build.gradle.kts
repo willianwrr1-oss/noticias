@@ -7,6 +7,15 @@ plugins {
 
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+// Data/hora da compilação (horário de Brasília): vira a "última revisão" mostrada no app.
+val buildDate: String = java.time.ZonedDateTime
+    .now(java.time.ZoneId.of("America/Sao_Paulo"))
+    .format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm"))
+
+// Dados exibidos em Configurações > Sobre. Edite aqui se precisar mudar.
+val ownerName = "Willian"
+val ownerContact = "github.com/willianwrr1-oss"
+
 android {
     namespace = "br.com.noticiastech"
     compileSdk = 34
@@ -17,6 +26,10 @@ android {
         targetSdk = 34
         versionCode = runNumber
         versionName = "1.0.$runNumber"
+
+        buildConfigField("String", "OWNER_NAME", "\"$ownerName\"")
+        buildConfigField("String", "OWNER_CONTACT", "\"$ownerContact\"")
+        buildConfigField("String", "BUILD_DATE", "\"$buildDate\"")
     }
 
     // Chave fixa (a "debug key" padrão do Android, sem segredo) guardada no repositório.
@@ -49,6 +62,7 @@ android {
         jvmTarget = "17"
     }
     buildFeatures {
+        buildConfig = true
         compose = true
     }
     packaging {
