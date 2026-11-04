@@ -13,7 +13,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import br.com.noticiastech.data.Category
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -50,6 +61,14 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val blockPopups by vm.blockPopups.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
     val readerMode by vm.readerMode.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val sources by vm.sources.collectAsStateWithLifecycle()
+
+    var showCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    var editingCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var categoryName by rememberSaveable { mutableStateOf("") }
+    var categoryError by rememberSaveable { mutableStateOf<String?>(null) }
+    var categoryToDelete by remember { mutableStateOf<Category?>(null) }
     val browsers = remember { installedBrowsers(context) }
 
     Scaffold(
@@ -150,6 +169,106 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                 0 to "Somente manual"
             ).forEach { (h, label) ->
                 RadioRow(hours == h, label) { vm.setRefreshHours(h) }
+            }
+
+            SectionTitle("Categorias de fontes")
+            if (categories.isEmpty()) {
+                Text(
+                    "Nenhuma categoria cadastrada.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                )
+            }
+            categories.forEach { c ->
+                val count = sources.count { it.categoryId == c.id }
+                ListItem(
+                    headlineContent = { Text(c.name) },
+                    supportingContent = { Text(if (count == 1) "1 fonte" else "$count fontes") },
+                    trailingContent = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = {
+                                editingCategoryId = c.id
+                                categoryName = c.name
+                                categoryError = null
+                                showCategoryDialog = true
+                            }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Editar ${c.name}")
+                            }
+                            IconButton(onClick = { categoryToDelete = c }) {
+                                Icon(Icons.Default.Delete, contentDescription = "Excluir ${c.name}")
+                            }
+                        }
+                    }
+                )
+            }
+            TextButton(
+                onClick = {
+                    editingCategoryId = null
+                    categoryName = ""
+                    categoryError = null
+                    showCategoryDialog = true
+                },
+                modifier = Modifier.padding(horizontal = 8.dp)
+            ) {
+                Icon(Icons.Default.Add, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Adicionar categoria")
+            }
+
+            if (showCategoryDialog) {
+                AlertDialog(
+                    onDismissRequest = { showCategoryDialog = false },
+                    title = { Text(if (editingCategoryId != null) "Editar categoria" else "Nova categoria") },
+                    text = {
+                        Column {
+                            val err = categoryError
+                            OutlinedTextField(
+                                value = categoryName,
+                                onValueChange = {
+                                    categoryName = it
+                                    categoryError = null
+                                },
+                                label = { Text("Nome da categoria") },
+                                singleLine = true,
+                                isError = err != null,
+                                supportingText = if (err != null) {
+                                    { Text(err) }
+                                } else null
+                            )
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            val done: (String?) -> Unit = { error ->
+                                if (error == null) showCategoryDialog = false else categoryError = error
+                            }
+                            val id = editingCategoryId
+                            if (id != null) vm.renameCategory(id, categoryName, done)
+                            else vm.addCategory(categoryName, done)
+                        }) { Text("Salvar") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showCategoryDialog = false }) { Text("Cancelar") }
+                    }
+                )
+            }
+
+            categoryToDelete?.let { cat ->
+                AlertDialog(
+                    onDismissRequest = { categoryToDelete = null },
+                    title = { Text("Excluir ${cat.name}?") },
+                    text = { Text("As fontes dessa categoria continuam no app, mas ficam sem categoria.") },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            vm.deleteCategory(cat.id)
+                            categoryToDelete = null
+                        }) { Text("Excluir") }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { categoryToDelete = null }) { Text("Cancelar") }
+                    }
+                )
             }
 
             SectionTitle("Sobre o app")

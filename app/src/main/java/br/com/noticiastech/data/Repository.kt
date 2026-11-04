@@ -25,6 +25,9 @@ data class RefreshResult(val ok: Int, val failed: Int, val total: Int)
 data class AddResult(val added: Boolean, val message: String?)
 
 object Defaults {
+    /** Fontes iniciais da categoria "Tecnologia"; as demais entram em "Regional". */
+    val techNames = setOf("TecMundo", "Olhar Digital", "Tecnoblog", "Canaltech")
+
     /**
      * Fontes iniciais. O endereço do feed é um palpite (padrão WordPress/FeedBurner);
      * se não funcionar, o app descobre o feed sozinho a partir do endereço do site.
@@ -55,10 +58,18 @@ class Repository(context: Context) {
     private val seedMutex = Mutex()
 
     val sources: Flow<List<Source>> = db.sources().observeAll()
+    val categories: Flow<List<Category>> = db.categories().observeAll()
     val unreadCount: Flow<Int> = db.articles().observeUnread()
 
-    fun articles(sourceId: Long, onlyUnread: Boolean, onlyFav: Boolean, query: String): Flow<List<ArticleWithSource>> =
-        db.articles().observe(sourceId, onlyUnread, onlyFav, query.trim())
+    /** [categoryId]: 0 = todas, -1 = fontes sem categoria, outro valor = categoria específica. */
+    fun articles(
+        sourceId: Long,
+        categoryId: Long,
+        onlyUnread: Boolean,
+        onlyFav: Boolean,
+        query: String
+    ): Flow<List<ArticleWithSource>> =
+        db.articles().observe(sourceId, categoryId, onlyUnread, onlyFav, query.trim())
 
     // ---------- Ações do usuário ----------
 
@@ -75,12 +86,46 @@ class Repository(context: Context) {
 
     suspend fun seedIfNeeded() = seedMutex.withLock {
         if (!settings.isSeeded()) {
-            Defaults.sources.forEach { db.sources().insert(it) }
+            val techId = db.categories().insert(Category(name = "Tecnologia"))
+            val regionalId = db.categories().insert(Category(name = "Regional"))
+            Defaults.sources.forEach {
+                val category = if (it.name in Defaults.techNames) techId else regionalId
+                db.sources().insert(it.copy(categoryId = category))
+            }
             settings.setSeeded()
         }
     }
 
-    suspend fun addSource(nameIn: String, urlIn: String): AddResult {
+    // ---------- Categorias ----------
+
+    /** Retorna a mensagem de erro, ou null se deu certo. */
+    suspend fun addCategory(nameIn: String): String? {
+        val name = nameIn.trim()
+        if (name.isEmpty()) return "Informe o nome da categoria."
+        if (db.categories().all().any { it.name.equals(name, ignoreCase = true) }) {
+            return "Já existe uma categoria com esse nome."
+        }
+        db.categories().insert(Category(name = name))
+        return null
+    }
+
+    suspend fun renameCategory(id: Long, nameIn: String): String? {
+        val name = nameIn.trim()
+        if (name.isEmpty()) return "Informe o nome da categoria."
+        if (db.categories().all().any { it.id != id && it.name.equals(name, ignoreCase = true) }) {
+            return "Já existe uma categoria com esse nome."
+        }
+        db.categories().rename(id, name)
+        return null
+    }
+
+    /** As fontes da categoria apagada ficam "sem categoria". */
+    suspend fun deleteCategory(id: Long) {
+        db.sources().clearCategory(id)
+        db.categories().delete(id)
+    }
+
+    suspend fun addSource(nameIn: String, urlIn: String, categoryId: Long?): AddResult {
         seedIfNeeded()
         var url = urlIn.trim()
         if (url.isEmpty()) return AddResult(false, "Informe o endereço do site.")
@@ -93,7 +138,7 @@ class Repository(context: Context) {
             return AddResult(false, "Essa fonte já está cadastrada.")
         }
 
-        val id = db.sources().insert(Source(name = name, siteUrl = url))
+        val id = db.sources().insert(Source(name = name, siteUrl = url, categoryId = categoryId))
         val src = db.sources().byId(id) ?: return AddResult(false, "Erro ao salvar a fonte.")
         refreshSource(src)
         val after = db.sources().byId(id)
@@ -104,7 +149,7 @@ class Repository(context: Context) {
         }
     }
 
-    suspend fun editSource(id: Long, nameIn: String, urlIn: String): AddResult {
+    suspend fun editSource(id: Long, nameIn: String, urlIn: String, categoryId: Long?): AddResult {
         val current = db.sources().byId(id) ?: return AddResult(false, "Fonte não encontrada.")
         var url = urlIn.trim()
         if (url.isEmpty()) return AddResult(false, "Informe o endereço do site.")
@@ -124,6 +169,7 @@ class Repository(context: Context) {
         db.sources().update(
             current.copy(
                 name = name,
+                categoryId = categoryId,
                 siteUrl = if (urlChanged) url else current.siteUrl,
                 feedUrl = if (urlChanged) null else current.feedUrl
             )

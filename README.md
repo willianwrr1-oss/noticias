@@ -6,6 +6,7 @@ Aplicativo Android (13 ou superior) que reúne as notícias de vários sites de 
 
 - Fontes já cadastradas: TecMundo, Olhar Digital, Tecnoblog, Canaltech, Terra do Mandu e Tribuna das Águas.
 - Cadastro de novas fontes: basta digitar o endereço do site (o app procura o feed RSS sozinho) ou colar o endereço do feed. Cada fonte pode ser editada (nome e endereço), desligada ou excluída.
+- Categorias de fontes: cada fonte pode ter uma categoria (escolhida ao cadastrar/editar), as categorias se criam, renomeiam e excluem em Configurações, e a tela inicial tem uma linha de filtro por categoria.
 - Organização por data (Hoje, Ontem...), por fonte, por não lidas e favoritas, com busca por palavra.
 - Três layouts da lista, à escolha em Configurações: Cartões (imagem grande, padrão), Lista compacta e Revista (destaque do dia + lista). Cada fonte tem uma cor própria.
 - Notícias ficam salvas no celular por 30 dias (favoritas não são apagadas) e a lista funciona offline.

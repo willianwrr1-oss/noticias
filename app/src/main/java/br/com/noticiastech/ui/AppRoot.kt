@@ -1,6 +1,10 @@
 package br.com.noticiastech.ui
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,6 +29,15 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     val readerMode by vm.readerMode.collectAsStateWithLifecycle()
 
     var screen by rememberSaveable { mutableStateOf(HOME) }
+
+    // A posição da lista fica aqui (e não na tela inicial) para sobreviver à ida e volta
+    // para uma matéria, quando a tela inicial sai da composição.
+    val listState = rememberLazyListState()
+    val refreshTick by vm.refreshTick.collectAsStateWithLifecycle()
+    var handledTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(screen, refreshTick) {
+        if (screen != HOME) handledTick = refreshTick
+    }
     var readerUrl by rememberSaveable { mutableStateOf("") }
     var readerTitle by rememberSaveable { mutableStateOf("") }
 
@@ -69,7 +82,10 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
                 openExternal(context, a.url, browser)
             },
             onSources = { screen = SOURCES },
-            onSettings = { screen = SETTINGS }
+            onSettings = { screen = SETTINGS },
+            listState = listState,
+            handledTick = handledTick,
+            onTickHandled = { handledTick = it }
         )
     }
 }

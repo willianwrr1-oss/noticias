@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -86,7 +88,10 @@ fun HomeScreen(
     onShare: (Article) -> Unit,
     onOpenExternal: (Article) -> Unit,
     onSources: () -> Unit,
-    onSettings: () -> Unit
+    onSettings: () -> Unit,
+    listState: LazyListState,
+    handledTick: Int,
+    onTickHandled: (Int) -> Unit
 ) {
     val articles by vm.articles.collectAsStateWithLifecycle()
     val sources by vm.sources.collectAsStateWithLifecycle()
@@ -96,8 +101,23 @@ fun HomeScreen(
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
     val unread by vm.unread.collectAsStateWithLifecycle()
     val layout by vm.layout.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
+    val categoryId by vm.categoryId.collectAsStateWithLifecycle()
 
-    var searching by rememberSaveable { mutableStateOf(false) }
+    val refreshTick by vm.refreshTick.collectAsStateWithLifecycle()
+
+    // Ao terminar uma atualização com esta tela aberta, volta ao início da lista. A pequena
+    // espera deixa as notícias novas entrarem antes de rolar. Se a atualização terminou
+    // enquanto você lia uma matéria, [handledTick] já está igual e a posição é mantida.
+    LaunchedEffect(refreshTick) {
+        if (refreshTick != handledTick) {
+            onTickHandled(refreshTick)
+            delay(400)
+            listState.animateScrollToItem(0)
+        }
+    }
+
+    var searching by rememberSaveable { mutableStateOf(query.isNotEmpty()) }
     var menuOpen by remember { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -183,6 +203,38 @@ fun HomeScreen(
                     )
                 }
             }
+            if (categories.isNotEmpty()) {
+                val hasUncategorized = sources.any { it.enabled && it.categoryId == null }
+                LazyRow(
+                    modifier = Modifier.padding(top = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    item {
+                        FilterChip(
+                            selected = categoryId == 0L,
+                            onClick = { vm.setCategoryFilter(0L) },
+                            label = { Text("Todas as categorias") }
+                        )
+                    }
+                    items(categories, key = { it.id }) { c ->
+                        FilterChip(
+                            selected = categoryId == c.id,
+                            onClick = { vm.setCategoryFilter(c.id) },
+                            label = { Text(c.name) }
+                        )
+                    }
+                    if (hasUncategorized) {
+                        item {
+                            FilterChip(
+                                selected = categoryId == -1L,
+                                onClick = { vm.setCategoryFilter(-1L) },
+                                label = { Text("Sem categoria") }
+                            )
+                        }
+                    }
+                }
+            }
             LazyRow(
                 modifier = Modifier.padding(vertical = 4.dp),
                 contentPadding = PaddingValues(horizontal = 12.dp),
@@ -195,7 +247,14 @@ fun HomeScreen(
                         label = { Text("Todas as fontes") }
                     )
                 }
-                items(sources.filter { it.enabled }, key = { it.id }) { s ->
+                items(
+                    sources.filter {
+                        it.enabled && (categoryId == 0L ||
+                            (categoryId == -1L && it.categoryId == null) ||
+                            it.categoryId == categoryId)
+                    },
+                    key = { it.id }
+                ) { s ->
                     FilterChip(
                         selected = sourceId == s.id,
                         onClick = { vm.setSource(s.id) },
@@ -211,7 +270,7 @@ fun HomeScreen(
                 onRefresh = { vm.refresh() },
                 modifier = Modifier.weight(1f).fillMaxWidth()
             ) {
-                LazyColumn {
+                LazyColumn(state = listState) {
                     if (articles.isEmpty()) {
                         item {
                             Column(

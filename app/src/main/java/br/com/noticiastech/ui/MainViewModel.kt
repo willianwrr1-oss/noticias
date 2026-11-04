@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import br.com.noticiastech.NewsApp
 import br.com.noticiastech.data.ArticleWithSource
+import br.com.noticiastech.data.Category
 import br.com.noticiastech.data.LayoutStyle
 import br.com.noticiastech.data.OpenMode
 import br.com.noticiastech.data.Source
@@ -29,32 +30,54 @@ enum class Filter(val label: String) {
     FAVORITES("Favoritas")
 }
 
+private data class FilterState(
+    val sourceId: Long,
+    val categoryId: Long,
+    val filter: Filter,
+    val query: String
+)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val repo = (app as NewsApp).repo
 
     private val _filter = MutableStateFlow(Filter.ALL)
     private val _sourceId = MutableStateFlow(0L)
+    private val _categoryId = MutableStateFlow(0L)
     private val _query = MutableStateFlow("")
     private val _refreshing = MutableStateFlow(false)
+    private val _refreshTick = MutableStateFlow(0)
     private val _adding = MutableStateFlow(false)
     private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 8)
 
     val filter: StateFlow<Filter> = _filter.asStateFlow()
     val sourceId: StateFlow<Long> = _sourceId.asStateFlow()
+    /** 0 = todas as categorias, -1 = fontes sem categoria. */
+    val categoryId: StateFlow<Long> = _categoryId.asStateFlow()
     val query: StateFlow<String> = _query.asStateFlow()
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+    /** Aumenta a cada atualização concluída; a tela usa para voltar ao início da lista. */
+    val refreshTick: StateFlow<Int> = _refreshTick.asStateFlow()
     val adding: StateFlow<Boolean> = _adding.asStateFlow()
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
     val sources: StateFlow<List<Source>> =
         repo.sources.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val categories: StateFlow<List<Category>> =
+        repo.categories.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
     @OptIn(ExperimentalCoroutinesApi::class)
     val articles: StateFlow<List<ArticleWithSource>> =
-        combine(_sourceId, _filter, _query) { s, f, q -> Triple(s, f, q) }
-            .flatMapLatest { (s, f, q) ->
-                repo.articles(s, f == Filter.UNREAD, f == Filter.FAVORITES, q)
+        combine(_sourceId, _categoryId, _filter, _query) { s, c, f, q -> FilterState(s, c, f, q) }
+            .flatMapLatest { st ->
+                repo.articles(
+                    st.sourceId,
+                    st.categoryId,
+                    st.filter == Filter.UNREAD,
+                    st.filter == Filter.FAVORITES,
+                    st.query
+                )
             }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -87,6 +110,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFilter(f: Filter) { _filter.value = f }
     fun setSource(id: Long) { _sourceId.value = id }
+
+    fun setCategoryFilter(id: Long) {
+        _categoryId.value = id
+        _sourceId.value = 0L
+    }
     fun setQuery(q: String) { _query.value = q }
 
     fun refresh() {
@@ -103,6 +131,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 }
             } finally {
                 _refreshing.value = false
+                _refreshTick.value = _refreshTick.value + 1
             }
         }
     }
@@ -121,11 +150,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- Fontes ----------
 
-    fun addSource(name: String, url: String, onDone: (Boolean) -> Unit) {
+    fun addSource(name: String, url: String, categoryId: Long?, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             _adding.value = true
             val result = try {
-                repo.addSource(name, url)
+                repo.addSource(name, url, categoryId)
             } finally {
                 _adding.value = false
             }
@@ -134,11 +163,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun editSource(id: Long, name: String, url: String, onDone: (Boolean) -> Unit) {
+    fun editSource(id: Long, name: String, url: String, categoryId: Long?, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
             _adding.value = true
             val result = try {
-                repo.editSource(id, name, url)
+                repo.editSource(id, name, url, categoryId)
             } finally {
                 _adding.value = false
             }
@@ -158,6 +187,24 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             repo.deleteSource(id)
             if (_sourceId.value == id) _sourceId.value = 0L
+        }
+    }
+
+    // ---------- Categorias ----------
+
+    /** [onDone] recebe a mensagem de erro ou null se deu certo. */
+    fun addCategory(name: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch { onDone(repo.addCategory(name)) }
+    }
+
+    fun renameCategory(id: Long, name: String, onDone: (String?) -> Unit) {
+        viewModelScope.launch { onDone(repo.renameCategory(id, name)) }
+    }
+
+    fun deleteCategory(id: Long) {
+        viewModelScope.launch {
+            repo.deleteCategory(id)
+            if (_categoryId.value == id) _categoryId.value = 0L
         }
     }
 

@@ -13,6 +13,8 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "sources")
@@ -23,7 +25,14 @@ data class Source(
     val feedUrl: String? = null,
     val enabled: Boolean = true,
     val lastSync: Long = 0,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val categoryId: Long? = null
+)
+
+@Entity(tableName = "categories")
+data class Category(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String
 )
 
 @Entity(
@@ -75,6 +84,27 @@ interface SourceDao {
 
     @Query("DELETE FROM sources WHERE id = :id")
     suspend fun delete(id: Long)
+
+    @Query("UPDATE sources SET categoryId = NULL WHERE categoryId = :categoryId")
+    suspend fun clearCategory(categoryId: Long)
+}
+
+@Dao
+interface CategoryDao {
+    @Query("SELECT * FROM categories ORDER BY name COLLATE NOCASE")
+    fun observeAll(): Flow<List<Category>>
+
+    @Query("SELECT * FROM categories")
+    suspend fun all(): List<Category>
+
+    @Insert
+    suspend fun insert(category: Category): Long
+
+    @Query("UPDATE categories SET name = :name WHERE id = :id")
+    suspend fun rename(id: Long, name: String)
+
+    @Query("DELETE FROM categories WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 @Dao
@@ -89,6 +119,9 @@ interface ArticleDao {
         INNER JOIN sources s ON s.id = a.sourceId
         WHERE s.enabled = 1
           AND (:sourceId = 0 OR a.sourceId = :sourceId)
+          AND (:categoryId = 0
+               OR (:categoryId = -1 AND s.categoryId IS NULL)
+               OR s.categoryId = :categoryId)
           AND (:onlyUnread = 0 OR a.read = 0)
           AND (:onlyFav = 0 OR a.favorite = 1)
           AND (:q = '' OR a.title LIKE '%' || :q || '%' OR a.summary LIKE '%' || :q || '%')
@@ -98,6 +131,7 @@ interface ArticleDao {
     )
     fun observe(
         sourceId: Long,
+        categoryId: Long,
         onlyUnread: Boolean,
         onlyFav: Boolean,
         q: String
@@ -128,14 +162,27 @@ interface ArticleDao {
     suspend fun deleteOlderThan(limit: Long)
 }
 
-@Database(entities = [Source::class, Article::class], version = 1, exportSchema = false)
+@Database(entities = [Source::class, Article::class, Category::class], version = 2, exportSchema = false)
 abstract class AppDb : RoomDatabase() {
     abstract fun sources(): SourceDao
     abstract fun articles(): ArticleDao
+    abstract fun categories(): CategoryDao
 
     companion object {
+        /** Versão 2: categorias de fontes. */
+        private val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `categories` " +
+                        "(`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL)"
+                )
+                db.execSQL("ALTER TABLE `sources` ADD COLUMN `categoryId` INTEGER")
+            }
+        }
+
         fun build(context: Context): AppDb =
             Room.databaseBuilder(context.applicationContext, AppDb::class.java, "news.db")
+                .addMigrations(MIGRATION_1_2)
                 .fallbackToDestructiveMigration()
                 .build()
     }

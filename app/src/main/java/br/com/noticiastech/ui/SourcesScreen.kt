@@ -1,6 +1,8 @@
 package br.com.noticiastech.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -18,6 +21,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,11 +56,13 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
 
     val sources by vm.sources.collectAsStateWithLifecycle()
+    val categories by vm.categories.collectAsStateWithLifecycle()
     val adding by vm.adding.collectAsStateWithLifecycle()
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     var newName by rememberSaveable { mutableStateOf("") }
     var newUrl by rememberSaveable { mutableStateOf("") }
+    var newCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var toDelete by remember { mutableStateOf<Source?>(null) }
     val snackbar = remember { SnackbarHostState() }
 
@@ -82,6 +88,7 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
                     editingId = null
                     newName = ""
                     newUrl = ""
+                    newCategoryId = null
                     showAdd = true
                 },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
@@ -95,10 +102,16 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
         ) {
             items(sources, key = { it.id }) { s ->
                 val error = s.lastError
+                val categoryName = categories.firstOrNull { it.id == s.categoryId }?.name
                 ListItem(
                     headlineContent = { Text(s.name) },
                     supportingContent = {
                         Column {
+                            Text(
+                                categoryName ?: "Sem categoria",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                             Text(
                                 s.siteUrl,
                                 maxLines = 1,
@@ -129,6 +142,7 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 editingId = s.id
                                 newName = s.name
                                 newUrl = s.siteUrl
+                                newCategoryId = s.categoryId
                                 showAdd = true
                             }) {
                                 Icon(Icons.Default.Edit, contentDescription = "Editar ${s.name}")
@@ -165,6 +179,38 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
                     )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        "Categoria",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = newCategoryId == null,
+                            onClick = { newCategoryId = null },
+                            label = { Text("Sem categoria") }
+                        )
+                        categories.forEach { c ->
+                            FilterChip(
+                                selected = newCategoryId == c.id,
+                                onClick = { newCategoryId = c.id },
+                                label = { Text(c.name) }
+                            )
+                        }
+                    }
+                    if (categories.isEmpty()) {
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Crie categorias em Configurações > Categorias de fontes.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Spacer(Modifier.height(8.dp))
                     Text(
                         "Basta o endereço do site: o app procura o feed RSS sozinho.",
@@ -183,11 +229,12 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
                                 editingId = null
                                 newName = ""
                                 newUrl = ""
+                                newCategoryId = null
                             }
                         }
                         val id = editingId
-                        if (id != null) vm.editSource(id, newName, newUrl, done)
-                        else vm.addSource(newName, newUrl, done)
+                        if (id != null) vm.editSource(id, newName, newUrl, newCategoryId, done)
+                        else vm.addSource(newName, newUrl, newCategoryId, done)
                     }
                 ) {
                     Text(
