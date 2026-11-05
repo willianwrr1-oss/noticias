@@ -1,6 +1,9 @@
 package br.com.noticiastech.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -1056,10 +1059,18 @@ private fun BackToTopButton(visible: Boolean, modifier: Modifier, onClick: () ->
 
 
 /**
- * Volta ao início da lista de forma fluida. Animar muitos cartões de uma vez (com imagens)
- * faz a rolagem travar em pausas; por isso salta até perto do topo e anima só o trecho final.
+ * Volta ao início da lista com uma única animação contínua, de duração fixa. O
+ * animateScrollToItem refaz a estimativa a cada cartão medido (alturas diferentes, imagens) e
+ * por isso anda "aos soquinhos". Aqui salta até perto do topo, calcula a distância restante
+ * em pixels e anima só esse trecho; um último ajuste curto corrige qualquer sobra da estimativa.
  */
 private suspend fun LazyListState.smoothScrollToTop() {
-    if (firstVisibleItemIndex > 2) scrollToItem(2)
-    animateScrollToItem(0)
+    if (firstVisibleItemIndex > 3) scrollToItem(3)
+    val sizes = layoutInfo.visibleItemsInfo.map { it.size }.filter { it > 0 }
+    val avg = if (sizes.isEmpty()) 600f else sizes.average().toFloat()
+    val distance = firstVisibleItemScrollOffset + firstVisibleItemIndex * avg
+    if (distance > 0f) {
+        animateScrollBy(-distance, tween(durationMillis = 380, easing = FastOutSlowInEasing))
+    }
+    if (firstVisibleItemIndex != 0 || firstVisibleItemScrollOffset != 0) scrollToItem(0)
 }
