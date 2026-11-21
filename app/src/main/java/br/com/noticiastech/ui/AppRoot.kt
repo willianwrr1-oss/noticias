@@ -44,6 +44,9 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     // Tela para onde voltar ao fechar uma matéria (a lista principal ou as notícias do futebol)
     var backScreen by rememberSaveable { mutableStateOf(HOME) }
     var fbPage by rememberSaveable { mutableStateOf(FootballPage.LIVE.name) }
+    var sourcesBack by rememberSaveable { mutableStateOf(HOME) }
+    val fbLinks by vm.footballLinks.collectAsStateWithLifecycle()
+    val fbPageValue = runCatching { FootballPage.valueOf(fbPage) }.getOrDefault(FootballPage.LIVE)
     var readerUrl by rememberSaveable { mutableStateOf("") }
     var readerTitle by rememberSaveable { mutableStateOf("") }
 
@@ -60,11 +63,17 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     }
 
     when (screen) {
-        SOURCES -> SourcesScreen(vm = vm, onBack = { screen = HOME })
+        SOURCES -> SourcesScreen(vm = vm, onBack = { screen = sourcesBack })
         SETTINGS -> SettingsScreen(vm = vm, onBack = { screen = HOME })
         FOOTBALL -> FootballMenuScreen(
+            links = fbLinks,
+            onSaveLink = vm::setFootballLink,
             onBack = { screen = HOME },
             onNews = { screen = FB_NEWS },
+            onEditNews = {
+                sourcesBack = FOOTBALL
+                screen = SOURCES
+            },
             onOpen = { page ->
                 fbPage = page.name
                 screen = FB_WEB
@@ -76,7 +85,8 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
             onOpenArticle = openArticle
         )
         FB_WEB -> FootballWebScreen(
-            page = runCatching { FootballPage.valueOf(fbPage) }.getOrDefault(FootballPage.LIVE),
+            page = fbPageValue,
+            tabs = fbPageValue.resolvedTabs(fbLinks),
             blockAds = blockPopups,
             dark = dark,
             onBack = { screen = FOOTBALL },
@@ -108,7 +118,10 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
                 vm.setRead(a.url, true)
                 openExternal(context, a.url, browser)
             },
-            onSources = { screen = SOURCES },
+            onSources = {
+                sourcesBack = HOME
+                screen = SOURCES
+            },
             onSettings = { screen = SETTINGS },
             onFootball = { screen = FOOTBALL },
             listState = listState,

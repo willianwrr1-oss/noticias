@@ -97,6 +97,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             .flatMapLatest { id -> repo.footballNews(id) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Endereços personalizados das páginas da seção Futebol (chave "PÁGINA:ÍNDICE"). */
+    val footballLinks: StateFlow<Map<String, String>> =
+        repo.settings.footballLinks.stateIn(viewModelScope, SharingStarted.Eagerly, emptyMap())
+
     val unread: StateFlow<Int> =
         repo.unreadCount.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
@@ -256,6 +260,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setBlockPopups(enabled: Boolean) {
         viewModelScope.launch { repo.settings.setBlockPopups(enabled) }
+    }
+
+    fun setFootballLink(key: String, url: String?) {
+        viewModelScope.launch { repo.settings.setFootballLink(key, url) }
     }
 
     fun setBrowser(pkg: String) {

@@ -36,6 +36,7 @@ class SettingsStore(private val ctx: Context) {
         val hours = intPreferencesKey("refresh_hours")
         val seeded = booleanPreferencesKey("seeded")
         val footballSeeded = booleanPreferencesKey("football_seeded")
+        val footballLinks = stringPreferencesKey("football_links")
         val blockPopups = booleanPreferencesKey("block_popups")
         val layout = stringPreferencesKey("layout")
         val readerMode = booleanPreferencesKey("reader_mode")
@@ -92,6 +93,30 @@ class SettingsStore(private val ctx: Context) {
 
     suspend fun isSeeded(): Boolean = ctx.dataStore.data.first()[Keys.seeded] ?: false
     suspend fun setSeeded() = ctx.dataStore.edit { it[Keys.seeded] = true }
+
+    /**
+     * Endereços que o usuário trocou nas páginas da seção Futebol. Cada linha é
+     * "PÁGINA:ÍNDICE=endereço" (ex.: LIVE:0=https://...); quem não está aqui usa o padrão.
+     */
+    val footballLinks: Flow<Map<String, String>> =
+        ctx.dataStore.data.map { parseLinks(it[Keys.footballLinks] ?: "") }
+
+    /** [url] nulo ou vazio volta ao endereço padrão daquele link. */
+    suspend fun setFootballLink(key: String, url: String?) {
+        ctx.dataStore.edit { prefs ->
+            val map = parseLinks(prefs[Keys.footballLinks] ?: "").toMutableMap()
+            if (url.isNullOrBlank()) map.remove(key) else map[key] = url.trim()
+            prefs[Keys.footballLinks] = map.entries.joinToString("\n") { "${it.key}=${it.value}" }
+        }
+    }
+
+    private fun parseLinks(raw: String): Map<String, String> =
+        raw.lineSequence()
+            .mapNotNull { line ->
+                val i = line.indexOf('=')
+                if (i <= 0) null else line.substring(0, i) to line.substring(i + 1)
+            }
+            .toMap()
 
     /** A categoria e as fontes de futebol entram uma única vez, também em instalações antigas. */
     suspend fun isFootballSeeded(): Boolean = ctx.dataStore.data.first()[Keys.footballSeeded] ?: false

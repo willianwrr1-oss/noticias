@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -35,8 +36,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,15 +50,18 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -70,6 +76,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +86,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import br.com.noticiastech.data.AdBlocker
 import br.com.noticiastech.data.Article
 import coil.compose.AsyncImage
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.ByteArrayInputStream
 
 private val FbGreen = Color(0xFF1B9E4B)
@@ -147,14 +155,46 @@ enum class FootballPage(val title: String, val tabs: List<WebTab>) {
     )
 }
 
+/** Chave do link de uma aba nas configurações (ex.: "LIVE:0"). */
+fun FootballPage.linkKey(index: Int): String = "$name:$index"
+
+/** Abas com os endereços personalizados pelo usuário no lugar dos padrões. */
+fun FootballPage.resolvedTabs(links: Map<String, String>): List<WebTab> =
+    tabs.mapIndexed { i, t -> t.copy(url = links[linkKey(i)]?.takeIf { it.isNotBlank() } ?: t.url) }
+
+/** Acrescenta https:// quando faltar e confere se é um endereço válido; null se não for. */
+private fun normalizeUrl(raw: String): String? {
+    val t = raw.trim()
+    if (t.isEmpty()) return null
+    val full = if (t.startsWith("http://") || t.startsWith("https://")) t else "https://$t"
+    return if (full.toHttpUrlOrNull() != null) full else null
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FootballMenuScreen(
+    links: Map<String, String>,
+    onSaveLink: (key: String, url: String?) -> Unit,
     onBack: () -> Unit,
     onNews: () -> Unit,
+    onEditNews: () -> Unit,
     onOpen: (FootballPage) -> Unit
 ) {
     BackHandler(onBack = onBack)
+    var editing by remember { mutableStateOf<FootballPage?>(null) }
+    editing?.let { page ->
+        EditLinksDialog(
+            page = page,
+            current = page.resolvedTabs(links).map { it.url },
+            onSave = { urls ->
+                urls.forEachIndexed { i, u ->
+                    onSaveLink(page.linkKey(i), if (u == page.tabs[i].url) null else u)
+                }
+                editing = null
+            },
+            onDismiss = { editing = null }
+        )
+    }
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val pillBg = if (dark) FbGreen.copy(alpha = 0.22f) else Color(0xFFD9F2E1)
     val pillText = if (dark) Color(0xFF6FD99A) else Color(0xFF0A7A33)
@@ -234,22 +274,26 @@ fun FootballMenuScreen(
                                 FootballIcons.News,
                                 "Notícias do futebol",
                                 "Últimas notícias e transferências",
-                                onNews
+                                onEdit = onEditNews,
+                                onClick = onNews
                             )
                             MenuRow(
                                 FootballIcons.Live,
                                 "Resultados ao vivo",
-                                "Placar das partidas"
+                                "Placar das partidas",
+                                onEdit = { editing = FootballPage.LIVE }
                             ) { onOpen(FootballPage.LIVE) }
                             MenuRow(
                                 FootballIcons.Table,
                                 "Classificação",
-                                "Tabela dos campeonatos"
+                                "Tabela dos campeonatos",
+                                onEdit = { editing = FootballPage.TABLE }
                             ) { onOpen(FootballPage.TABLE) }
                             MenuRow(
                                 FootballIcons.Calendar,
                                 "Jogos de hoje",
-                                "Agenda das partidas"
+                                "Agenda das partidas",
+                                onEdit = { editing = FootballPage.TODAY }
                             ) { onOpen(FootballPage.TODAY) }
                         }
                     }
@@ -260,7 +304,13 @@ fun FootballMenuScreen(
 }
 
 @Composable
-private fun MenuRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+private fun MenuRow(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    onEdit: () -> Unit,
+    onClick: () -> Unit
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -279,8 +329,72 @@ private fun MenuRow(icon: ImageVector, title: String, subtitle: String, onClick:
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        IconButton(onClick = onEdit) {
+            Icon(
+                Icons.Default.Edit,
+                contentDescription = "Editar o link de $title",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
         Icon(FootballIcons.Chevron, contentDescription = null, modifier = Modifier.size(22.dp))
     }
+}
+
+/** Caixa para trocar o endereço exato de cada aba de uma página da seção. */
+@Composable
+private fun EditLinksDialog(
+    page: FootballPage,
+    current: List<String>,
+    onSave: (List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val texts = remember { mutableStateListOf<String>().apply { addAll(current) } }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Links de ${page.title}") },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "Cada aba abre o endereço abaixo. Cole o link exato da página que você quer.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                page.tabs.forEachIndexed { i, tab ->
+                    OutlinedTextField(
+                        value = texts[i],
+                        onValueChange = { texts[i] = it; error = null },
+                        label = { Text(tab.label) },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                error?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                TextButton(onClick = {
+                    page.tabs.forEachIndexed { i, tab -> texts[i] = tab.url }
+                    error = null
+                }) { Text("Restaurar endereços padrão") }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val fixed = texts.map { normalizeUrl(it) }
+                if (fixed.any { it == null }) {
+                    error = "Algum endereço está inválido. Confira e tente de novo."
+                } else {
+                    onSave(fixed.filterNotNull())
+                }
+            }) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -396,8 +510,9 @@ private val ALLOWED_HOSTS = listOf(
     "onefootball.com", "lance.com.br"
 )
 
-private fun allowedHost(host: String?): Boolean =
-    host != null && ALLOWED_HOSTS.any { host == it || host.endsWith(".$it") }
+/** Também vale o site dos links que o usuário editou, para a navegação dentro dele funcionar. */
+private fun allowedHost(host: String?, extra: List<String>): Boolean =
+    host != null && (ALLOWED_HOSTS + extra).any { host == it || host.endsWith(".$it") }
 
 /**
  * Esconde por CSS os espaços de publicidade mais comuns. Pode ser executado várias vezes:
@@ -424,6 +539,7 @@ private const val CLEAN_JS = """
 @Composable
 fun FootballWebScreen(
     page: FootballPage,
+    tabs: List<WebTab>,
     blockAds: Boolean,
     dark: Boolean,
     onBack: () -> Unit,
@@ -438,12 +554,15 @@ fun FootballWebScreen(
     val blocking by rememberUpdatedState(blockAds)
     val externalOpener by rememberUpdatedState(onOpenExternal)
 
-    val safeIndex = tabIndex.coerceIn(0, page.tabs.lastIndex)
+    val safeIndex = tabIndex.coerceIn(0, tabs.lastIndex)
+    val extraHosts = remember(tabs) {
+        tabs.mapNotNull { it.url.toHttpUrlOrNull()?.host?.removePrefix("www.") }
+    }
 
     // Trocar de fonte carrega a página correspondente no mesmo WebView.
     LaunchedEffect(safeIndex) {
         val w = webView
-        if (w != null && w.url != page.tabs[safeIndex].url) w.loadUrl(page.tabs[safeIndex].url)
+        if (w != null && w.url != tabs[safeIndex].url) w.loadUrl(tabs[safeIndex].url)
     }
 
     BackHandler {
@@ -480,7 +599,7 @@ fun FootballWebScreen(
                                     text = { Text("Abrir no navegador") },
                                     onClick = {
                                         menuOpen = false
-                                        externalOpener(webView?.url ?: page.tabs[safeIndex].url)
+                                        externalOpener(webView?.url ?: tabs[safeIndex].url)
                                     }
                                 )
                             }
@@ -490,12 +609,12 @@ fun FootballWebScreen(
             }
         ) { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
-                if (page.tabs.size > 1) {
+                if (tabs.size > 1) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        page.tabs.forEachIndexed { i, tab ->
+                        tabs.forEachIndexed { i, tab ->
                             FilterChip(
                                 selected = i == safeIndex,
                                 onClick = { tabIndex = i },
@@ -522,7 +641,7 @@ fun FootballWebScreen(
                                     ): Boolean {
                                         val scheme = request.url.scheme
                                         if (scheme != "http" && scheme != "https") return true
-                                        if (allowedHost(request.url.host)) return false
+                                        if (allowedHost(request.url.host, extraHosts)) return false
                                         // Outro site: só abre (fora do app) se você tocou num link.
                                         if (request.isForMainFrame && request.hasGesture()) {
                                             externalOpener(request.url.toString())
@@ -604,7 +723,7 @@ fun FootballWebScreen(
                                         return true
                                     }
                                 }
-                                loadUrl(page.tabs[safeIndex].url)
+                                loadUrl(tabs[safeIndex].url)
                                 webView = this
                             }
                         },
