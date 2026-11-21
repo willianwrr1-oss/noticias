@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import br.com.noticiastech.NewsApp
 import br.com.noticiastech.data.ArticleWithSource
 import br.com.noticiastech.data.Category
+import br.com.noticiastech.data.Defaults
 import br.com.noticiastech.data.LayoutStyle
 import br.com.noticiastech.data.HeaderStyle
 import br.com.noticiastech.data.SettingsLook
@@ -22,6 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -81,6 +84,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     st.query
                 )
             }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Notícias da seção Futebol: só as fontes da categoria "Futebol". */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val footballNews: StateFlow<List<ArticleWithSource>> =
+        repo.categories
+            .map { list ->
+                list.firstOrNull { it.name.equals(Defaults.FOOTBALL, ignoreCase = true) }?.id ?: -2L
+            }
+            .distinctUntilChanged()
+            .flatMapLatest { id -> repo.footballNews(id) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val unread: StateFlow<Int> =

@@ -32,6 +32,15 @@ object Defaults {
      * Fontes iniciais. O endereço do feed é um palpite (padrão WordPress/FeedBurner);
      * se não funcionar, o app descobre o feed sozinho a partir do endereço do site.
      */
+    /** Nome da categoria da seção Futebol; as notícias dela ficam fora da lista principal. */
+    const val FOOTBALL = "Futebol"
+
+    /** Fontes da seção Futebol. O app descobre o feed sozinho a partir do endereço do site. */
+    val footballSources = listOf(
+        Source(name = "Lance!", siteUrl = "https://www.lance.com.br/"),
+        Source(name = "OneFootball", siteUrl = "https://onefootball.com/pt-br/home")
+    )
+
     val sources = listOf(
         Source(name = "TecMundo", siteUrl = "https://www.estadao.com.br/tecmundo/"),
         Source(name = "Olhar Digital", siteUrl = "https://olhardigital.com.br/", feedUrl = "https://olhardigital.com.br/feed/"),
@@ -60,6 +69,10 @@ class Repository(context: Context) {
     val sources: Flow<List<Source>> = db.sources().observeAll()
     val categories: Flow<List<Category>> = db.categories().observeAll()
     val unreadCount: Flow<Int> = db.articles().observeUnread()
+
+    /** Notícias da seção Futebol (categoria "Futebol"). */
+    fun footballNews(categoryId: Long): Flow<List<ArticleWithSource>> =
+        db.articles().observe(0L, categoryId, false, false, "")
 
     /** [categoryId]: 0 = todas, -1 = fontes sem categoria, outro valor = categoria específica. */
     fun articles(
@@ -93,6 +106,17 @@ class Repository(context: Context) {
                 db.sources().insert(it.copy(categoryId = category))
             }
             settings.setSeeded()
+        }
+        if (!settings.isFootballSeeded()) {
+            val existing = db.categories().all().firstOrNull { it.name.equals(Defaults.FOOTBALL, ignoreCase = true) }
+            val footballId = existing?.id ?: db.categories().insert(Category(name = Defaults.FOOTBALL))
+            val known = db.sources().all()
+            Defaults.footballSources.forEach { src ->
+                if (known.none { sameUrl(it.siteUrl, src.siteUrl) }) {
+                    db.sources().insert(src.copy(categoryId = footballId))
+                }
+            }
+            settings.setFootballSeeded()
         }
     }
 

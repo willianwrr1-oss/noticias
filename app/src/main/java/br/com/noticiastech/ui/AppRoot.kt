@@ -19,6 +19,9 @@ private const val SOURCES = "sources"
 private const val SETTINGS = "settings"
 private const val READER = "reader"
 private const val ARTICLE = "article"
+private const val FOOTBALL = "football"
+private const val FB_NEWS = "fb_news"
+private const val FB_WEB = "fb_web"
 
 @Composable
 fun AppRoot(vm: MainViewModel, dark: Boolean) {
@@ -38,12 +41,16 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     LaunchedEffect(screen, refreshTick) {
         if (screen != HOME) handledTick = refreshTick
     }
+    // Tela para onde voltar ao fechar uma matéria (a lista principal ou as notícias do futebol)
+    var backScreen by rememberSaveable { mutableStateOf(HOME) }
+    var fbPage by rememberSaveable { mutableStateOf(FootballPage.LIVE.name) }
     var readerUrl by rememberSaveable { mutableStateOf("") }
     var readerTitle by rememberSaveable { mutableStateOf("") }
 
     val openArticle: (Article) -> Unit = { a ->
         vm.setRead(a.url, true)
         if (openMode == OpenMode.IN_APP) {
+            backScreen = screen
             readerUrl = a.url
             readerTitle = a.title
             screen = if (readerMode) ARTICLE else READER
@@ -55,10 +62,30 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
     when (screen) {
         SOURCES -> SourcesScreen(vm = vm, onBack = { screen = HOME })
         SETTINGS -> SettingsScreen(vm = vm, onBack = { screen = HOME })
+        FOOTBALL -> FootballMenuScreen(
+            onBack = { screen = HOME },
+            onNews = { screen = FB_NEWS },
+            onOpen = { page ->
+                fbPage = page.name
+                screen = FB_WEB
+            }
+        )
+        FB_NEWS -> FootballNewsScreen(
+            vm = vm,
+            onBack = { screen = FOOTBALL },
+            onOpenArticle = openArticle
+        )
+        FB_WEB -> FootballWebScreen(
+            page = runCatching { FootballPage.valueOf(fbPage) }.getOrDefault(FootballPage.LIVE),
+            blockAds = blockPopups,
+            dark = dark,
+            onBack = { screen = FOOTBALL },
+            onOpenExternal = { openExternal(context, it, browser) }
+        )
         ARTICLE -> ArticleReaderScreen(
             url = readerUrl,
             title = readerTitle,
-            onClose = { screen = HOME },
+            onClose = { screen = backScreen },
             onOriginalPage = { screen = READER },
             onOpenExternal = { openExternal(context, readerUrl, browser) },
             onShare = { shareLink(context, readerTitle, readerUrl) }
@@ -68,7 +95,7 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
             title = readerTitle,
             dark = dark,
             blockPopups = blockPopups,
-            onClose = { screen = HOME },
+            onClose = { screen = backScreen },
             onReaderMode = { screen = ARTICLE },
             onOpenExternal = { openExternal(context, readerUrl, browser) },
             onShare = { shareLink(context, readerTitle, readerUrl) }
@@ -83,6 +110,7 @@ fun AppRoot(vm: MainViewModel, dark: Boolean) {
             },
             onSources = { screen = SOURCES },
             onSettings = { screen = SETTINGS },
+            onFootball = { screen = FOOTBALL },
             listState = listState,
             handledTick = handledTick,
             onTickHandled = { handledTick = it }

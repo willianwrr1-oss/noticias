@@ -35,6 +35,7 @@ class SettingsStore(private val ctx: Context) {
         val browser = stringPreferencesKey("browser")
         val hours = intPreferencesKey("refresh_hours")
         val seeded = booleanPreferencesKey("seeded")
+        val footballSeeded = booleanPreferencesKey("football_seeded")
         val blockPopups = booleanPreferencesKey("block_popups")
         val layout = stringPreferencesKey("layout")
         val readerMode = booleanPreferencesKey("reader_mode")
@@ -91,4 +92,8 @@ class SettingsStore(private val ctx: Context) {
 
     suspend fun isSeeded(): Boolean = ctx.dataStore.data.first()[Keys.seeded] ?: false
     suspend fun setSeeded() = ctx.dataStore.edit { it[Keys.seeded] = true }
+
+    /** A categoria e as fontes de futebol entram uma única vez, também em instalações antigas. */
+    suspend fun isFootballSeeded(): Boolean = ctx.dataStore.data.first()[Keys.footballSeeded] ?: false
+    suspend fun setFootballSeeded() = ctx.dataStore.edit { it[Keys.footballSeeded] = true }
 }

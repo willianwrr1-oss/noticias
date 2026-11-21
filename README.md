@@ -17,6 +17,9 @@ Aplicativo Android (13 ou superior) que reúne as notícias de vários sites de 
 - Leitor do app com bloqueio de pop-ups, redirecionamentos automáticos e anúncios conhecidos (liga/desliga em Configurações).
 - Tema claro, noturno ou seguindo o sistema.
 - Toque longo numa notícia marca como lida/não lida.
+- Botão azul de voltar ao topo ao subir a lista, e a lista mantém a posição ao voltar de uma matéria.
+- Visuais à escolha em Configurações > Visual do app: cabeçalho da tela inicial (A, B, C ou clássico) e menu de configurações (A, B, C ou clássico).
+- "Sobre o aplicativo" com versão, data da última atualização, contato e proteção de dados.
 
 ## Como instalar pelo GitHub (sem Android Studio)
 
@@ -54,3 +57,8 @@ Android Studio (Koala ou mais novo) abre a pasta direto. Ou, com JDK 17 e Androi
 - `ui/`: telas em Jetpack Compose (lista, fontes, configurações, leitor)
 - `work/`: atualização em segundo plano (WorkManager)
 - `.github/workflows/build-apk.yml`: gera o APK e publica em Releases
+
+
+## Documentação completa
+
+Veja `DOCUMENTACAO.md` para a arquitetura, o histórico de decisões, os erros já resolvidos e como continuar o projeto em outra conta do Claude.

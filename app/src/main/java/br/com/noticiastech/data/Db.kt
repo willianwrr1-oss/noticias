@@ -119,7 +119,8 @@ interface ArticleDao {
         INNER JOIN sources s ON s.id = a.sourceId
         WHERE s.enabled = 1
           AND (:sourceId = 0 OR a.sourceId = :sourceId)
-          AND (:categoryId = 0
+          AND ((:categoryId = 0 AND NOT EXISTS (
+                    SELECT 1 FROM categories c WHERE c.id = s.categoryId AND c.name = 'Futebol'))
                OR (:categoryId = -1 AND s.categoryId IS NULL)
                OR s.categoryId = :categoryId)
           AND (:onlyUnread = 0 OR a.read = 0)
@@ -142,6 +143,8 @@ interface ArticleDao {
         SELECT COUNT(*) FROM articles a
         INNER JOIN sources s ON s.id = a.sourceId
         WHERE a.read = 0 AND s.enabled = 1
+          AND NOT EXISTS (
+              SELECT 1 FROM categories c WHERE c.id = s.categoryId AND c.name = 'Futebol')
         """
     )
     fun observeUnread(): Flow<Int>

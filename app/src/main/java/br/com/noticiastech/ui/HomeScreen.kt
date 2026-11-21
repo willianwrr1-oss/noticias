@@ -130,6 +130,7 @@ fun HomeScreen(
     onOpenExternal: (Article) -> Unit,
     onSources: () -> Unit,
     onSettings: () -> Unit,
+    onFootball: () -> Unit,
     listState: LazyListState,
     handledTick: Int,
     onTickHandled: (Int) -> Unit
@@ -189,6 +190,7 @@ fun HomeScreen(
     }
 
     val headerActions: @Composable RowScope.() -> Unit = {
+            FootballActionButton(onClick = onFootball)
             IconButton(onClick = {
                 if (searching) vm.setQuery("")
                 searching = !searching

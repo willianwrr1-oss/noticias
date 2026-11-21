@@ -398,6 +398,7 @@ private fun AboutCard() {
             Text("Novidades desta versão", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
             listOf(
+                "Nova seção Futebol: notícias, resultados ao vivo, classificação e jogos de hoje",
                 "Cabeçalho e menu de configurações com visuais à escolha: A, B, C ou clássico",
                 "Categorias de fontes, com filtros na tela inicial",
                 "Modo leitura sem anúncios e bloqueio de pop-ups",
