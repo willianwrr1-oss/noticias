@@ -101,6 +101,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
     val headerStyle by vm.headerStyle.collectAsStateWithLifecycle()
     val settingsStyle by vm.settingsStyle.collectAsStateWithLifecycle()
 
+    var showUpdate by rememberSaveable { mutableStateOf(false) }
     var showCategoryDialog by rememberSaveable { mutableStateOf(false) }
     var editingCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var categoryName by rememberSaveable { mutableStateOf("") }
@@ -242,6 +243,7 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     CardRow(Icons.Default.Refresh, "Atualização", "Atualização automática") { page = "update" }
                     CardRow(Icons.Default.Menu, "Visual do app", "Cabeçalho e menu de configurações") { page = "visual" }
                     CardRow(Icons.Default.Info, "Sobre o app", "Versão ${BuildConfig.VERSION_NAME}") { page = "about" }
+                    CardRow(Icons.Default.Refresh, "Atualizar o app", "Procurar versão nova no GitHub") { showUpdate = true }
                 }
             } else if (subPage != "sources" && subPage != "about") {
                 SettingsSections(
@@ -354,7 +356,11 @@ fun SettingsScreen(vm: MainViewModel, onBack: () -> Unit) {
 
             }
 
-            if (look != SettingsLook.C || subPage == "about") AboutCard()
+            if (look != SettingsLook.C || subPage == "about") {
+                UpdateCard { showUpdate = true }
+                AboutCard()
+            }
+            if (showUpdate) UpdateDialog { showUpdate = false }
 
             Spacer(Modifier.height(32.dp))
         }
@@ -399,6 +405,8 @@ private fun AboutCard() {
             Spacer(Modifier.height(8.dp))
             listOf(
                 "Nova seção Futebol: notícias, resultados ao vivo, classificação e jogos de hoje",
+                "Atualização do app por aqui, pelas Releases do GitHub",
+                "Exportar e importar as fontes cadastradas",
                 "Cabeçalho e menu de configurações com visuais à escolha: A, B, C ou clássico",
                 "Categorias de fontes, com filtros na tela inicial",
                 "Modo leitura sem anúncios e bloqueio de pop-ups",

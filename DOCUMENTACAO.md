@@ -2,7 +2,7 @@
 
 Documento de passagem de projeto. Reúne tudo o que é preciso para continuar o trabalho em outra conta do Claude, sem o histórico da conversa original: o que o app faz, como está construído, como é compilado e instalado, as decisões já tomadas, os erros já resolvidos e como pedir mudanças.
 
-Estado em 21/11/2026 (seção Futebol adicionada). O código foi escrito sem possibilidade de compilar no ambiente do Claude (sem Android SDK e sem acesso a vários sites). Toda compilação acontece no GitHub Actions; ver a seção 9.
+Estado em 20/12/2026 (Futebol com links editáveis, Atualizar o app por Releases e exportar/importar fontes). O código foi escrito sem possibilidade de compilar no ambiente do Claude (sem Android SDK e sem acesso a vários sites). Toda compilação acontece no GitHub Actions; ver a seção 9.
 
 ---
 
@@ -10,7 +10,7 @@ Estado em 21/11/2026 (seção Futebol adicionada). O código foi escrito sem pos
 
 - **App:** W Notícias, agregador de notícias para Android 13 ou superior (minSdk 33, targetSdk 34).
 - **Dono / desenvolvedor:** Willian R Rocha, willian.wrr1@gmail.com. Fala português do Brasil; toda a interface e as respostas devem ser em português do Brasil.
-- **Repositório:** github.com/willianwrr1-oss/not-cias- (o nome termina com hífen). Branch principal: `main`.
+- **Repositório:** github.com/willianwrr1-oss/noticias (novo, de dezembro/2026; o antigo era `not-cias-`, com hífen no fim). Branch principal: `main`. Se o repositório for privado, a atualização dentro do app não consegue consultar as Releases (ver seção 5A).
 - **Instalação:** o APK é gerado pelo GitHub Actions e baixado na aba Releases pelo celular. Não se usa Android Studio.
 - **Pacote / applicationId:** `br.com.noticiastech`. Não pode mudar, senão as atualizações deixam de instalar por cima da versão anterior.
 - **Ícone:** fundo escuro (#1E1E24) com um "W" laranja (#FF8A3D).
@@ -21,6 +21,8 @@ Estado em 21/11/2026 (seção Futebol adicionada). O código foi escrito sem pos
 - Fontes iniciais: TecMundo (https://www.estadao.com.br/tecmundo/), Olhar Digital, Tecnoblog, Canaltech, Terra do Mandu e Tribuna das Águas.
 - Cadastrar, editar (nome e endereço), desligar e excluir fontes. Ao cadastrar, basta o endereço do site: o app procura o feed RSS/Atom sozinho (link rel=alternate, caminhos comuns como /feed e /rss e, por último, uma busca do Google Notícias restrita ao site). Também aceita o endereço direto do feed.
 - Categorias de fontes: criar, renomear e excluir em Configurações; cada fonte escolhe uma categoria ao cadastrar ou editar. Categorias iniciais: "Tecnologia" (TecMundo, Olhar Digital, Tecnoblog, Canaltech) e "Regional" (Terra do Mandu, Tribuna das Águas). Excluir uma categoria deixa suas fontes "sem categoria".
+
+- **Exportar e importar fontes** (Gerenciar fontes > menu de três pontos): "Exportar fontes" grava um arquivo `w-noticias-fontes-AAAA-MM-DD.json` no local escolhido; "Importar fontes" lê esse arquivo e **acrescenta** o que falta (cria categorias ausentes, mantém fontes desligadas desligadas, ignora as que já existem e informa quantas entraram). Importar precisa de internet, pois cada fonte é cadastrada pelo caminho normal e o app procura o feed. Formato: `{"formato":"w-noticias-fontes","versao":1,"categorias":[...],"fontes":[{"nome","site","feed","ativa","categoria"}]}`. Código em `ui/SourcesBackup.kt`.
 
 **Lista de notícias**
 - Agrupada por dia (Hoje, Ontem...), com cabeçalho fixo por dia.
@@ -85,7 +87,7 @@ settings.gradle.kts, gradle.properties
 app/build.gradle.kts               módulo do app (versões, BuildConfig, assinatura, dependências)
 app/debug.keystore                 chave de assinatura fixa
 app/proguard-rules.pro
-app/src/main/AndroidManifest.xml   permissões INTERNET e ACCESS_NETWORK_STATE; MainActivity; NewsApp
+app/src/main/AndroidManifest.xml   permissões INTERNET, ACCESS_NETWORK_STATE e REQUEST_INSTALL_PACKAGES; MainActivity; NewsApp; provider UpdateFileProvider
 app/src/main/assets/adhosts.txt    lista de domínios de anúncio (o CI sobrescreve com a lista completa)
 app/src/main/res/                  ícone, cores, temas (claro e noturno), strings (app_name "W Notícias")
 NewsApp.kt                         Application: cria o Repository, carrega o AdBlocker, agenda o worker
@@ -95,11 +97,16 @@ data/FeedParser.kt                 leitor RSS/Atom próprio (XmlPullParser)
 data/Repository.kt                 fontes padrão, atualização, descoberta de feed, categorias, artigos
 data/SettingsStore.kt              DataStore: enums e chaves de configuração
 data/AdBlocker.kt                  lista de domínios, casamento por domínio-pai
+data/Updater.kt                    atualização pelo GitHub Releases: consulta, download, instalação
+UpdateFileProvider.kt              FileProvider próprio para entregar o APK ao instalador
+res/xml/update_paths.xml           pasta cache/update liberada ao provider
 reader/ReaderExtractor.kt          extração do texto da matéria (Jsoup, estilo "readability")
 ui/AppRoot.kt                      navegação simples por estado; guarda o estado da lista
 ui/HomeScreen.kt                   tela inicial, cabeçalhos A/B/C/clássico, layouts, botão de topo
 ui/SettingsScreen.kt               configurações A/B/C/clássico, categorias, cartão "Sobre"
-ui/SourcesScreen.kt                lista, cadastro, edição e exclusão de fontes
+ui/SourcesScreen.kt                lista, cadastro, edição e exclusão de fontes; menu exportar/importar
+ui/SourcesBackup.kt                exportar/importar fontes em JSON
+ui/UpdateUi.kt                     cartão e janela "Atualizar o app"
 ui/ReaderScreen.kt                 WebView com bloqueios
 ui/ArticleReaderScreen.kt          leitor nativo (modo leitura) com fallback para o WebView
 ui/MainViewModel.kt                estados e ações
@@ -131,13 +138,24 @@ work/RefreshWorker.kt              atualização periódica (WorkManager)
 ## 5. Assinatura e atualizações por cima
 
 - `app/debug.keystore` é a chave padrão de debug do Android (senha `android`, alias `androiddebugkey`), sem segredo, usada para os dois tipos de build. Assim todo APK tem a mesma assinatura e instala por cima do anterior, mantendo notícias e configurações.
-- `versionCode` = número da execução do GitHub Actions (`GITHUB_RUN_NUMBER`); `versionName` = `1.0.<número>`.
+- **versionCode** = minutos desde 1970 no momento do build (`VERSION_CODE`, definido pelo workflow; hoje ~29 milhões). Sempre cresce, e é maior que qualquer número de execução antigo (o repositório novo recomeçou a contagem em 1). **Nunca** voltar a usar o número da execução como versionCode. **versionName** = `1.1.<número da execução>`.
+- **NUNCA trocar a chave `app/debug.keystore`** nem o applicationId: o Android recusa a atualização de um APK assinado com outra chave.
 - Campos `BuildConfig`: `OWNER_NAME` ("Willian R Rocha"), `OWNER_CONTACT` ("willian.wrr1@gmail.com") e `BUILD_DATE` (dd/MM/yyyy, horário de Brasília), definidos em `app/build.gradle.kts`.
 - Para publicar na Play Store seria preciso criar uma chave própria; isso não é necessário para uso pessoal.
 
+## 5A. Atualização pelo app (Configurações > Atualizar o app)
+
+- Endpoint fixo no código (`data/Updater.kt`): `https://api.github.com/repos/willianwrr1-oss/noticias/releases/latest`. Lê `tag_name`, `published_at`, `body` e o primeiro asset `.apk` (`browser_download_url`, `size`).
+- **Tag da Release:** `v<versionName>-<versionCode>`, por exemplo `v1.1.5-29512345`. O versionCode é o número depois do último hífen; se faltar, vale a linha `versionCode: N` do texto da Release. **APK com nome fixo:** `W-Noticias.apk`. Há nova versão quando o versionCode da tag é maior que o instalado.
+- Onde aparece: cartão "Atualização do app" (junto do "Sobre", e item "Atualizar o app" no menu de configurações do visual C). Abre uma janela com versão instalada, última verificação, "Verificar agora", dados da versão nova e os botões "Atualizar agora", "Agora não" e "Ignorar esta versão" (depois vira "Voltar a avisar"). Nada é baixado nem instalado sem o toque em "Atualizar agora".
+- Download dentro do app, só por https (redirecionamentos seguidos manualmente), para `cache/update/W-Noticias.apk`, com barra de progresso; confere se o pacote do APK é `br.com.noticiastech`. Depois abre o instalador do Android por `UpdateFileProvider` (autoridade `${applicationId}.updates`, `res/xml/update_paths.xml`). Se o app ainda não tem permissão de instalar, abre a tela do Android para liberar (permissão `REQUEST_INSTALL_PACKAGES`).
+- Erros (sem internet, 404, 403/429, JSON estranho, download incompleto) viram mensagem clara; junto aparece "Baixar pelo navegador", que abre `github.com/willianwrr1-oss/noticias/releases/latest`. O navegador nunca abre sozinho.
+- Guarda em SharedPreferences "updater": última verificação, versão encontrada e versão ignorada.
+- **Limites:** só verifica manualmente (sem verificação automática com o app fechado e sem aviso na tela inicial; precisaria de WorkManager e mexer em `HomeScreen`/`AppRoot`). **A primeira instalação com este recurso é manual** (baixar o APK em Releases); só as seguintes atualizam por dentro do app. Repositório privado: a API devolve 404 e só resta o botão do navegador. Sem teste em aparelho: o código foi escrito sem compilar.
+
 ## 6. GitHub Actions (`.github/workflows/build-apk.yml`)
 
-Roda em push para `main`/`master`, tags `v*`, pull requests e manualmente. Passos: checkout, JDK 17 (Temurin), aceitar licenças do SDK (`yes | sdkmanager --licenses`; **não** usar `android-actions/setup-android`, que falhou com "Failed to find package 'tools'"), instalar Gradle 8.9 (`gradle/actions/setup-gradle@v4`), baixar a lista de anúncios Peter Lowe para `assets/adhosts.txt` (se falhar, usa a que está no repositório), `gradle --no-daemon assembleRelease`, copiar o APK para `dist/W-Noticias.apk`, guardar como artefato e publicar em Releases (tag `build-N`, ou o nome da tag se houver). O workflow precisa de `permissions: contents: write`.
+Roda em push para `main`/`master`, tags `v*`, pull requests e manualmente. Passos: checkout, JDK 17 (Temurin), aceitar licenças do SDK (`yes | sdkmanager --licenses`; **não** usar `android-actions/setup-android`, que falhou com "Failed to find package 'tools'"), instalar Gradle 8.9 (`gradle/actions/setup-gradle@v4`), baixar a lista de anúncios Peter Lowe para `assets/adhosts.txt` (se falhar, usa a que está no repositório), `gradle --no-daemon assembleRelease`, copiar o APK para `dist/W-Noticias.apk`, mostrar o SHA-256 da assinatura no resumo da execução, guardar como artefato e publicar em Releases com tag `v<versionName>-<versionCode>` e texto com a linha `versionCode: N`. Um passo no início calcula `VERSION_CODE`, `VERSION_NAME` e `RELEASE_TAG`; o Gradle roda com até 4 tentativas e espera crescente (o cache do `~/.gradle` vem do `setup-gradle`). O workflow precisa de `permissions: contents: write`.
 
 Para instalar: aba Releases do repositório, no celular, baixar `W-Noticias.apk` e instalar; permitir instalação de fontes desconhecidas para o navegador usado.
 
@@ -186,7 +204,7 @@ O usuário trabalha pelo site do GitHub, sem Git no computador.
 
 ### Texto para colar na primeira mensagem
 
-> Vou continuar o projeto "W Notícias", um app Android (Kotlin, Jetpack Compose, Room, WorkManager) que agrega notícias. O código está no zip anexo e a documentação completa está em DOCUMENTACAO.md; leia a documentação inteira antes de qualquer mudança. Fale sempre em português do Brasil. Eu não uso Android Studio: instalo o APK gerado pelo GitHub Actions no repositório willianwrr1-oss/not-cias-, editando os arquivos pelo site do GitHub. Você não consegue compilar, então revise o código com cuidado (imports, ícones só do pacote core, escopos do Compose) e, ao entregar, informe quais arquivos mudaram e o caminho completo de cada um, além do zip atualizado. Se o build falhar eu colo o log com as linhas que começam com "e:". Mantenha o applicationId, a assinatura (app/debug.keystore) e o esquema de versão para que as atualizações continuem instalando por cima. Antes de implementar mudanças visuais grandes, mostre 3 opções (pode ser maquete em HTML) para eu escolher. Entendeu? Se sim, aguarde meu primeiro pedido.
+> Vou continuar o projeto "W Notícias", um app Android (Kotlin, Jetpack Compose, Room, WorkManager) que agrega notícias. O código está no zip anexo e a documentação completa está em DOCUMENTACAO.md; leia a documentação inteira antes de qualquer mudança. Fale sempre em português do Brasil. Eu não uso Android Studio: instalo o APK gerado pelo GitHub Actions no repositório willianwrr1-oss/noticias, editando os arquivos pelo site do GitHub. Você não consegue compilar, então revise o código com cuidado (imports, ícones só do pacote core, escopos do Compose) e, ao entregar, informe quais arquivos mudaram e o caminho completo de cada um, além do zip atualizado. Se o build falhar eu colo o log com as linhas que começam com "e:". Mantenha o applicationId, a assinatura (app/debug.keystore) e o esquema de versão para que as atualizações continuem instalando por cima. Antes de implementar mudanças visuais grandes, mostre 3 opções (pode ser maquete em HTML) para eu escolher. Entendeu? Se sim, aguarde meu primeiro pedido.
 
 ## 11. Ideias que o usuário considerou e não pediu mais
 

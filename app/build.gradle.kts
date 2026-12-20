@@ -11,6 +11,12 @@ plugins {
 
 val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
 
+// versionCode precisa SEMPRE crescer, senão o Android recusa a atualização.
+// O workflow define VERSION_CODE (minutos desde 1970, hoje ~29 milhões), maior que qualquer
+// número de execução antigo. Fora do GitHub, usa o relógio local pelo mesmo critério.
+val appVersionCode: Int = System.getenv("VERSION_CODE")?.toIntOrNull()
+    ?: (System.currentTimeMillis() / 60000L).toInt()
+
 // Data/hora da compilação (horário de Brasília): vira a "última revisão" mostrada no app.
 val buildDate: String = ZonedDateTime
     .now(ZoneId.of("America/Sao_Paulo"))
@@ -28,8 +34,8 @@ android {
         applicationId = "br.com.noticiastech"
         minSdk = 33
         targetSdk = 34
-        versionCode = runNumber
-        versionName = "1.0.$runNumber"
+        versionCode = appVersionCode
+        versionName = "1.1.$runNumber"
 
         buildConfigField("String", "OWNER_NAME", "\"$ownerName\"")
         buildConfigField("String", "OWNER_CONTACT", "\"$ownerContact\"")

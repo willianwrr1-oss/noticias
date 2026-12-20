@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -18,6 +19,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.launch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -65,6 +75,35 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
     var newCategoryId by rememberSaveable { mutableStateOf<Long?>(null) }
     var toDelete by remember { mutableStateOf<Source?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var menuOpen by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf<String?>(null) }
+    var importProgress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) scope.launch {
+            working = "Exportando fontes…"
+            val msg = try { SourcesBackup.export(context, uri) } catch (e: Exception) { "Falha ao exportar: ${e.message}" }
+            working = null
+            snackbar.showSnackbar(msg)
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            working = "Importando fontes…"
+            val msg = try {
+                SourcesBackup.import(context, uri) { a, b -> importProgress = a to b }
+            } catch (e: Exception) { "Falha ao importar: ${e.message}" }
+            working = null
+            importProgress = null
+            snackbar.showSnackbar(msg)
+        }
+    }
 
     LaunchedEffect(Unit) {
         vm.messages.collect { snackbar.showSnackbar(it) }
@@ -78,6 +117,21 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Voltar")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { menuOpen = true }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = "Mais opções")
+                    }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Exportar fontes") },
+                            onClick = { menuOpen = false; exportLauncher.launch(SourcesBackup.suggestedFileName()) }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Importar fontes") },
+                            onClick = { menuOpen = false; importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) }
+                        )
                     }
                 }
             )
@@ -156,6 +210,23 @@ fun SourcesScreen(vm: MainViewModel, onBack: () -> Unit) {
                 HorizontalDivider()
             }
         }
+    }
+
+    working?.let { label ->
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text(label) },
+            text = {
+                Column {
+                    val p = importProgress
+                    if (p != null) {
+                        LinearProgressIndicator(progress = { p.first.toFloat() / p.second }, modifier = Modifier.fillMaxWidth())
+                        Text("${p.first} de ${p.second}", modifier = Modifier.padding(top = 6.dp))
+                    } else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {}
+        )
     }
 
     if (showAdd) {
