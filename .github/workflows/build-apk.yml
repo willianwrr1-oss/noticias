@@ -16,6 +16,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Definir versão (versionCode sempre crescente)
+        run: |
+          VC=$(( $(date +%s) / 60 ))
+          VN="1.1.${GITHUB_RUN_NUMBER}"
+          echo "VERSION_CODE=$VC" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VN" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=v${VN}-${VC}" >> "$GITHUB_ENV"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -39,12 +47,27 @@ jobs:
           fi
 
       - name: Compilar APK
-        run: gradle --no-daemon assembleRelease
+        run: |
+          for i in 1 2 3 4; do
+            gradle --no-daemon assembleRelease && exit 0
+            echo "Tentativa $i falhou; aguardando para tentar de novo..."
+            sleep $(( i * 20 ))
+          done
+          exit 1
 
       - name: Renomear APK
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/W-Noticias.apk
+
+      - name: Conferir assinatura (SHA-256)
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          SHA=$("$APKSIGNER" verify --print-certs dist/W-Noticias.apk | grep -i "SHA-256 digest" | head -1)
+          echo "### Assinatura do APK" >> "$GITHUB_STEP_SUMMARY"
+          echo "$SHA" >> "$GITHUB_STEP_SUMMARY"
+          echo "versão ${VERSION_NAME}, versionCode ${VERSION_CODE}" >> "$GITHUB_STEP_SUMMARY"
+          echo "$SHA"
 
       - name: Guardar APK como artefato
         uses: actions/upload-artifact@v4
@@ -56,9 +79,13 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+          tag_name: ${{ env.RELEASE_TAG }}
           target_commitish: ${{ github.sha }}
-          name: W Notícias ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
-          body: Baixe o arquivo W-Noticias.apk no celular e instale.
+          name: W Notícias ${{ env.VERSION_NAME }}
+          body: |
+            Baixe o arquivo W-Noticias.apk no celular e instale (ou use Configurações > Atualizar o app).
+
+            Versão ${{ env.VERSION_NAME }}
+            versionCode: ${{ env.VERSION_CODE }}
           files: dist/W-Noticias.apk
           make_latest: true
