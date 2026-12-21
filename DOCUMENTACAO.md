@@ -2,7 +2,7 @@
 
 Documento de passagem de projeto. Reúne tudo o que é preciso para continuar o trabalho em outra conta do Claude, sem o histórico da conversa original: o que o app faz, como está construído, como é compilado e instalado, as decisões já tomadas, os erros já resolvidos e como pedir mudanças.
 
-Estado em 20/12/2026 (Futebol com links editáveis, Atualizar o app por Releases e exportar/importar fontes). O código foi escrito sem possibilidade de compilar no ambiente do Claude (sem Android SDK e sem acesso a vários sites). Toda compilação acontece no GitHub Actions; ver a seção 9.
+Estado em 21/12/2026 (atualização em segundo plano com limpeza na abertura; Futebol com links editáveis, Atualizar o app por Releases e exportar/importar fontes). O código foi escrito sem possibilidade de compilar no ambiente do Claude (sem Android SDK e sem acesso a vários sites). Toda compilação acontece no GitHub Actions; ver a seção 9.
 
 ---
 
@@ -90,14 +90,14 @@ app/proguard-rules.pro
 app/src/main/AndroidManifest.xml   permissões INTERNET, ACCESS_NETWORK_STATE e REQUEST_INSTALL_PACKAGES; MainActivity; NewsApp; provider UpdateFileProvider
 app/src/main/assets/adhosts.txt    lista de domínios de anúncio (o CI sobrescreve com a lista completa)
 app/src/main/res/                  ícone, cores, temas (claro e noturno), strings (app_name "W Notícias")
-NewsApp.kt                         Application: cria o Repository, carrega o AdBlocker, agenda o worker
+NewsApp.kt                         Application: cria o Repository, carrega o AdBlocker, agenda o worker, limpa cache/update
 MainActivity.kt                    enableEdgeToEdge, NewsTheme, AppRoot
 data/Db.kt                         Room: entidades, DAOs, AppDb (versão 2, Migration 1→2)
 data/FeedParser.kt                 leitor RSS/Atom próprio (XmlPullParser)
 data/Repository.kt                 fontes padrão, atualização, descoberta de feed, categorias, artigos
 data/SettingsStore.kt              DataStore: enums e chaves de configuração
 data/AdBlocker.kt                  lista de domínios, casamento por domínio-pai
-data/Updater.kt                    atualização pelo GitHub Releases: consulta, download, instalação
+data/Updater.kt                    atualização pelo GitHub Releases: consulta, download, limpeza, instalação
 UpdateFileProvider.kt              FileProvider próprio para entregar o APK ao instalador
 res/xml/update_paths.xml           pasta cache/update liberada ao provider
 reader/ReaderExtractor.kt          extração do texto da matéria (Jsoup, estilo "readability")
@@ -150,6 +150,9 @@ work/RefreshWorker.kt              atualização periódica (WorkManager)
 - Onde aparece: cartão "Atualização do app" (junto do "Sobre", e item "Atualizar o app" no menu de configurações do visual C). Abre uma janela com versão instalada, última verificação, "Verificar agora", dados da versão nova e os botões "Atualizar agora", "Agora não" e "Ignorar esta versão" (depois vira "Voltar a avisar"). Nada é baixado nem instalado sem o toque em "Atualizar agora".
 - Download dentro do app, só por https (redirecionamentos seguidos manualmente), para `cache/update/W-Noticias.apk`, com barra de progresso; confere se o pacote do APK é `br.com.noticiastech`. Depois abre o instalador do Android por `UpdateFileProvider` (autoridade `${applicationId}.updates`, `res/xml/update_paths.xml`). Se o app ainda não tem permissão de instalar, abre a tela do Android para liberar (permissão `REQUEST_INSTALL_PACKAGES`).
 - Erros (sem internet, 404, 403/429, JSON estranho, download incompleto) viram mensagem clara; junto aparece "Baixar pelo navegador", que abre `github.com/willianwrr1-oss/noticias/releases/latest`. O navegador nunca abre sozinho.
+- **Em segundo plano:** o download roda no app, sem abrir o navegador; um único download por vez ("Já existe um download em andamento"), progresso atualizado a cada ~250 ms, tamanho mínimo de 1 MB e conferência do pacote com `getPackageArchiveInfo`. A confirmação final do Android ("Deseja atualizar este app?") sempre aparece (não há instalação silenciosa sem root).
+- **Limpeza:** `Updater.cleanup()` apaga tudo em `cache/update/` a cada abertura do app (chamado em `NewsApp.onCreate`), se não houver download em andamento; o Android não deixa apagar durante a instalação, então a limpeza acontece na abertura seguinte (vale para instalação concluída e para desistência). Cada novo download também apaga o que sobrou. Conferir depois da instalação: `cache/update/` vazia.
+- **Pasta Segura:** o app instalado lá é uma cópia separada e precisa ser atualizado nas duas (aviso também na janela de atualização).
 - Guarda em SharedPreferences "updater": última verificação, versão encontrada e versão ignorada.
 - **Limites:** só verifica manualmente (sem verificação automática com o app fechado e sem aviso na tela inicial; precisaria de WorkManager e mexer em `HomeScreen`/`AppRoot`). **A primeira instalação com este recurso é manual** (baixar o APK em Releases); só as seguintes atualizam por dentro do app. Repositório privado: a API devolve 404 e só resta o botão do navegador. Sem teste em aparelho: o código foi escrito sem compilar.
 

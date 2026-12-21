@@ -15,6 +15,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.coroutineContext
 
 /** Dados de uma versão publicada em Releases. */
@@ -128,11 +129,22 @@ object Updater {
         return UpdateInfo(tag, name, code, notes, o.optString("published_at"), apkUrl, apkSize)
     }
 
+    private val busy = AtomicBoolean(false)
+    private const val MIN_APK_BYTES = 1_000_000L
+
+    /** Apaga tudo em cache/update, exceto se houver download em andamento. Chamado a cada abertura do app. */
+    fun cleanup(context: Context) {
+        if (busy.get()) return
+        try { File(context.cacheDir, "update").listFiles()?.forEach { it.delete() } } catch (_: Exception) {}
+    }
+
     private fun updateDir(context: Context) = File(context.cacheDir, "update").apply { mkdirs() }
 
     /** Baixa o APK para cache/update, seguindo redirecionamentos só por https. */
     suspend fun download(context: Context, info: UpdateInfo, onProgress: (Long, Long) -> Unit): File =
         withContext(Dispatchers.IO) {
+            if (!busy.compareAndSet(false, true)) throw UpdateException("Já existe um download em andamento.")
+            try {
             var url = info.apkUrl ?: throw UpdateException("Esta versão não tem um APK anexado.")
             val dir = updateDir(context)
             dir.listFiles()?.forEach { it.delete() }
@@ -157,6 +169,7 @@ object Updater {
                         val body = r.body ?: throw UpdateException("Download vazio.")
                         val total = if (body.contentLength() > 0) body.contentLength() else info.apkSize
                         var done = 0L
+                        var lastEmit = 0L
                         body.byteStream().use { input ->
                             tmp.outputStream().use { out ->
                                 val buf = ByteArray(32 * 1024)
@@ -166,7 +179,8 @@ object Updater {
                                     if (n < 0) break
                                     out.write(buf, 0, n)
                                     done += n
-                                    onProgress(done, total)
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastEmit >= 250) { lastEmit = now; onProgress(done, total) }
                                 }
                             }
                         }
@@ -180,6 +194,10 @@ object Updater {
             } catch (e: IOException) {
                 tmp.delete(); throw UpdateException("O download foi interrompido: ${e.message ?: "erro de rede"}.")
             }
+            if (target.length() < MIN_APK_BYTES) {
+                target.delete()
+                throw UpdateException("O arquivo baixado é pequeno demais para ser um APK.")
+            }
             // confere se é mesmo um APK deste app
             val pkg = context.packageManager.getPackageArchiveInfo(target.absolutePath, 0)
             if (pkg == null || pkg.packageName != context.packageName) {
@@ -187,6 +205,9 @@ object Updater {
                 throw UpdateException("O arquivo baixado não é um APK válido do W Notícias.")
             }
             target
+            } finally {
+                busy.set(false)
+            }
         }
 
     fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()

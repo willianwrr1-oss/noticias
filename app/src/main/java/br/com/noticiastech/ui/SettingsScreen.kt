@@ -405,7 +405,7 @@ private fun AboutCard() {
             Spacer(Modifier.height(8.dp))
             listOf(
                 "Nova seção Futebol: notícias, resultados ao vivo, classificação e jogos de hoje",
-                "Atualização do app por aqui, pelas Releases do GitHub",
+                "Atualização em segundo plano: baixa o APK dentro do app, com barra de progresso, e abre o instalador",
                 "Exportar e importar as fontes cadastradas",
                 "Cabeçalho e menu de configurações com visuais à escolha: A, B, C ou clássico",
                 "Categorias de fontes, com filtros na tela inicial",

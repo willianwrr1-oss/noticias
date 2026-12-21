@@ -186,6 +186,14 @@ fun UpdateDialog(onDismiss: () -> Unit) {
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     Text("Baixando… ${(progress * 100).toInt()}%", modifier = Modifier.padding(top = 6.dp))
                 }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "A confirmação final do Android (\"Deseja atualizar este app?\") sempre aparece; " +
+                        "não existe instalação silenciosa. Se o app estiver também na Pasta Segura, ele é uma " +
+                        "cópia separada e precisa ser atualizado lá também.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 if (needPermission) {
                     Spacer(Modifier.height(12.dp))
                     Text(

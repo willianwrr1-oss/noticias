@@ -18,6 +18,8 @@ class NewsApp : Application() {
     override fun onCreate() {
         super.onCreate()
         repo = Repository(this)
+        // apaga o APK de atualização que sobrou (instalação concluída ou desistência)
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { br.com.noticiastech.data.Updater.cleanup(this@NewsApp) }
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { AdBlocker.load(this@NewsApp) }
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             RefreshWorker.schedule(this@NewsApp, repo.settings.refreshHours.first())
